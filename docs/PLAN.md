@@ -83,7 +83,7 @@ three approaches. Do not claim better reasoning from reduced context alone.
 
 Target the [Relay repository](https://github.com/Abstract-Dex/relay) and a
 self-hosted Claude Code plugin marketplace. Check name availability, package
-layout, license files, setup disclosures and the supported version range.
+layout, the license file, setup disclosures and the supported version range.
 Test installation, update, disablement, uninstallation and retained-data
 cleanup on macOS and Linux before advertising installation commands.
 

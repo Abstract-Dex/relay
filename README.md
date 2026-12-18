@@ -84,6 +84,8 @@ before enabling any prototype.
 
 ## License
 
-[MIT](LICENSE) OR [Apache-2.0](LICENSE-APACHE), at your option.
+Copyright (c) 2026 Rajdeep Basu
+
+Relay is licensed under the [Apache License, Version 2.0](LICENSE).
 
 Relay is an independent project and is unaffiliated with Anthropic.

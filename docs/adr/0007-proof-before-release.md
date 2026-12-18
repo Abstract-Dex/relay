@@ -1,6 +1,6 @@
 # 7. Prove continuation before building the full product
 
-Status — Accepted, 2026-12-18
+Status — Accepted, 2026-12-18. [ADR 0008](0008-apache-2-only.md) supersedes the licensing decision.
 
 ## Context
 
@@ -13,7 +13,7 @@ long tasks.
 Start with a disposable three-session prototype on interactive macOS and
 Linux terminals. Test failures and compare the finished workflow against
 both native compaction baselines. Plan distribution through a self-hosted
-plugin marketplace under MIT OR Apache-2.0.
+plugin marketplace. See [ADR 0008](0008-apache-2-only.md) for licensing.
 
 ## Consequences
 

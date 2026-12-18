@@ -13,6 +13,7 @@ and link the superseding record from the old one.
 | [0005](0005-durable-chains.md) | How do allowance and ownership survive interruptions? |
 | [0006](0006-user-authority.md) | What does installing Relay authorize? |
 | [0007](0007-proof-before-release.md) | What evidence is required before distribution? |
+| [0008](0008-apache-2-only.md) | Which license applies to Relay? |
 
 The original cctop idea proposed adding CLI commands, parsing transcripts,
 launching terminal windows and sharing a project-local note. The standalone
