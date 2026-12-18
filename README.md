@@ -1,1 +1,89 @@
-# relay
+# Relay
+
+Relay is a planned Claude Code plugin for continuing a long task in a fresh
+conversation, in the same terminal. The agent chooses a safe place to stop.
+Relay saves a short handoff note, switches conversations and asks the next
+agent to verify the work before continuing.
+
+**Design stage.** This repository contains the product specification and
+[proof-of-concept plan](docs/PLAN.md). There is no installable plugin yet.
+The first experiment will test whether Claude Code can complete two
+consecutive handoffs without human intervention. A separate
+[evaluation](docs/evaluation.md) will compare results against native compaction.
+
+## What a handoff should feel like
+
+Imagine Claude is halfway through a refactor. It has used 122,000 tokens
+of a 200,000-token window. It finishes the test it's writing, records the
+failing assertion and saves the next step. After the turn ends, a fresh
+conversation opens in place. The successor checks the working tree,
+reproduces the failure and continues the refactor.
+
+The intended terminal notices are brief.
+
+```text
+Relay · 61% of 200k · Handoff requested
+Relay · Note saved · Waiting for the current turn to finish
+Relay · Handoff 1 of 3 accepted · Continuing in a fresh session
+```
+
+If the agent finishes the task, the conversation stays open. If the user
+changes direction, the pending handoff is cancelled. If a transition breaks,
+Relay shows how to recover. The previous conversation remains available
+through Claude Code's [resume controls](https://code.claude.com/docs/en/commands)
+subject to local history retention.
+
+## What enabling Relay will authorize
+
+**Automatic handoff will be on by default** in the scope where the user
+installs and enables Relay. It can clear the current conversation, start
+another model turn and consume additional usage without a confirmation for
+each transition. An urgent warning alone can never clear a conversation.
+Ordinary tool permissions still apply. Unattended work may pause for approval.
+
+| Default | Value |
+| --- | --- |
+| Advisory | 60% of the model window or 200,000 tokens, whichever comes first |
+| Urgent | 80% or 250,000 tokens, whichever comes first |
+| Automatic allowance | Three handoffs per chain, up to four sessions without an extension |
+| Handoff note | Target about 2,000 tokens, maximum 12,000 UTF-8 bytes |
+| Acknowledgment warning | Five minutes |
+| Always-visible indicator | Off |
+
+The planned [user controls](docs/controls.md) include `/handoff` for a manual
+handoff, `/handoff off` to disable automation and `/handoff cancel` to stop a
+pending transition. These commands are design examples.
+
+Relay targets interactive Claude Code terminals on macOS and Linux. It uses
+a TypeScript Mod and a skill. No cctop installation, status line changes,
+separate server or terminal launcher are required by the design.
+
+## Privacy
+
+Relay will keep agent-authored notes and chain metadata under
+`~/.local/share/handoff/`. Notes may contain private project information.
+The successor receives the note as a tool result in the normal Claude Code
+conversation. Relay will make no independent network requests, collect no
+telemetry and perform no transcript searches. Read the [privacy model](docs/privacy.md)
+before enabling any prototype.
+
+## Design documents
+
+| If you want to… | Read |
+| --- | --- |
+| Understand the terms | [Glossary](GLOSSARY.md) |
+| See the milestones and first experiment | [Plan](docs/PLAN.md) |
+| Understand the Mod, skill and host requirements | [Architecture](docs/architecture.md) |
+| Follow one handoff and see a sample note | [Handoff protocol](docs/handoff-protocol.md) |
+| Check cancellation, retries and recovery | [State machine](docs/state-machine.md) |
+| Understand chain ownership and durable records | [Data storage](docs/data-storage.md) |
+| Review commands, settings and notices | [User controls](docs/controls.md) |
+| Review the design rationale | [Decision records](docs/adr/README.md) |
+| Test the product hypothesis | [Evaluation](docs/evaluation.md) |
+| Contribute to the repository | [Contributor instructions](AGENTS.md) |
+
+## License
+
+[MIT](LICENSE) OR [Apache-2.0](LICENSE-APACHE), at your option.
+
+Relay is an independent project and is unaffiliated with Anthropic.
