@@ -1,7 +1,11 @@
 # Evaluation
 
-No experiments have run. A reliable transition and a better coding outcome
-are separate claims. Establish each with its own evidence.
+Experiment 1 passed in an isolated terminal. See the [core results](phase2.md)
+and [sanitized events](phase2-events.csv). To repeat it, follow the
+[trial guide](../core/README.md#repeat-the-live-check-on-macos) with the
+[CSV fixture](../fixtures/csv/CLAUDE.md). The [Phase 1 report](phase1.md)
+covers the original live fault injections. Experiment 2 has not run.
+A reliable transition and a better coding outcome are separate claims.
 
 ## Experiment 1 — Can a task cross two session boundaries?
 

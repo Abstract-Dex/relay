@@ -1,9 +1,9 @@
 # Working on Relay
 
-Relay is an independent Claude Code Mod and skill. This repository is in
-the design phase. The user has authorized documentation only. Wait for a
-separate implementation request before adding an executable prototype,
-plugin manifest, dependencies or automation.
+Relay is an independent Claude Code Mod and skill. Phase 2 is complete.
+The [core](core/README.md) is limited to synthetic evaluations. Wait for
+explicit authorization before starting another milestone or distributing
+the plugin.
 
 ## Read first
 
@@ -40,9 +40,10 @@ changes to the contract in the same change. Add a numbered ADR for lasting
 design changes, and link it from the [index](docs/adr/README.md).
 
 Check relative links, examples and agreement between defaults after editing
-documents. There is no build or test command yet. When implementation is
-authorized, start with the first experiment in the plan. Validate against
-the installed host's types and record the observed version and outcomes.
+documents. Run `claude plugin validate core --strict` and
+`claude plugin test core` from the repository root. Follow the
+[offline checks](core/README.md#offline-checks) for strict TypeScript
+validation against the installed host. Record the tested version and outcomes.
 Keep proposed behavior distinct from measured results.
 
 `CLAUDE.md` imports this file so both assistants use the same instructions.

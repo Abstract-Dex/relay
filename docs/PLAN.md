@@ -1,6 +1,8 @@
 # Plan
 
-**Status** — Design agreed. No implementation or live handoff tests yet.
+**Status** — Phases 1 and 2 passed the isolated macOS exercise.
+See the [prototype results](phase1.md) and [core results](phase2.md).
+Work stops at Phase 2. Recovery, controls and release work remain on hold.
 
 Relay should let a person leave a long coding task running and return to
 work that still respects their instructions. Two questions determine whether
@@ -10,9 +12,9 @@ outcomes compared with earlier native compaction?
 ## 1. Prove the lifecycle
 
 Build the smallest disposable Mod and companion skill needed for this
-experiment once implementation is authorized. Use an isolated test folder,
-synthetic task and interactive terminal. Keep test data separate from normal
-chains. Preserve the user's existing settings, permissions and status line.
+experiment. Use an isolated test folder, synthetic task and interactive
+terminal. Keep test data separate from normal chains.
+Preserve the user's existing settings, permissions and status line.
 
 1. Record the host version, OS, model, window, enabled plugins and effective
    permission mode. Check the [host contract](architecture.md). Verify that
@@ -20,7 +22,7 @@ chains. Preserve the user's existing settings, permissions and status line.
 2. Validate the local plugin with `claude plugin validate <path>`. Load it
    for one session with `claude --plugin-dir <path>` and inspect the host's
    generated declarations. See [Anthropic's Mod setup guide](https://code.claude.com/docs/en/plugins/mods/create).
-   The repository does not yet contain a loadable plugin.
+   See the [original trial results](phase1.md) for the tested setup.
 3. Run the [three-session exercise](evaluation.md). Use a test-only low
    threshold above the measured starting context, with controlled input
    growth to force two crossings. Keep the normal readiness checks.
@@ -50,6 +52,9 @@ ownership and allowance accounting. Package the skill with the Mod.
 **Exit criteria** — Synthetic tests cover the threshold boundaries,
 missing usage, stale events, preservation of constraints, multibyte note
 limits and repeated calls. The real three-session exercise still passes.
+
+See the [core and reproduction instructions](../core/README.md).
+The Phase 2 adapter remains restricted to the synthetic fixture.
 
 ## 3. Make failures recoverable
 

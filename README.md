@@ -1,15 +1,21 @@
 # Relay
 
-Relay is a planned Claude Code plugin for continuing a long task in a fresh
+Relay is an experimental Claude Code plugin for continuing a long task in a fresh
 conversation, in the same terminal. The agent chooses a safe place to stop.
 Relay saves a short handoff note, switches conversations and asks the next
 agent to verify the work before continuing.
 
-**Design stage.** This repository contains the product specification and
-[proof-of-concept plan](docs/PLAN.md). There is no installable plugin yet.
-The first experiment will test whether Claude Code can complete two
-consecutive handoffs without human intervention. A separate
-[evaluation](docs/evaluation.md) will compare results against native compaction.
+**Phase 2 passed in the isolated CSV exercise.** The [core](core/README.md)
+ran the task across three sessions in one Claude Code 2.1.353 terminal.
+The [results and limits](docs/phase2.md) separate live observations from
+synthetic checks. The adapter is restricted to disposable fixtures.
+Recovery after restart and user commands remain future work.
+
+The [Phase 1 report](docs/phase1.md) records the original feasibility
+test, three live failure cases and the lessons that shaped the core.
+The [CSV fixture](fixtures/csv/CLAUDE.md) is shared by the evaluations.
+There is no release or evidence of a quality advantage over compaction.
+See the [plan](docs/PLAN.md) and [evaluation](docs/evaluation.md).
 
 ## What a handoff should feel like
 
@@ -65,7 +71,7 @@ Relay will keep agent-authored notes and chain metadata under
 The successor receives the note as a tool result in the normal Claude Code
 conversation. Relay will make no independent network requests, collect no
 telemetry and perform no transcript searches. Read the [privacy model](docs/privacy.md)
-before enabling any prototype.
+before running the exercise.
 
 ## Design documents
 

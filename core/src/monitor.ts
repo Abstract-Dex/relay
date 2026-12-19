@@ -1,0 +1,57 @@
+export type Reading = { tokens: number, window: number, model: string }
+export type Level = "advisory" | "urgent"
+export type Cycle = {
+  step: number
+  reading?: Reading
+  baseline?: number
+  fresh?: number
+  suspended?: boolean
+  advisory?: boolean
+  urgent?: boolean
+  finishing?: boolean
+  blocked?: boolean
+  deferredAt?: number
+}
+
+export function thresholds(window: number, calibration?: number) {
+  const advisory = Math.min(Math.ceil(window * 60 / 100), 200000)
+  return {
+    advisory: calibration === undefined ? advisory : Math.min(advisory, calibration + 4500),
+    urgent: Math.min(Math.ceil(window * 80 / 100), 250000),
+  }
+}
+
+export function valid(r?: Reading): r is Reading {
+  return !!r && Number.isSafeInteger(r.tokens) && r.tokens > 0 &&
+    Number.isSafeInteger(r.window) && r.window >= r.tokens
+}
+
+export function measure(previous: Cycle, index: number, reading: Reading | undefined,
+  successor: boolean, accepted: boolean, calibrated: boolean, active: boolean):
+  { cycle: Cycle, level?: Level } {
+  if (!Number.isSafeInteger(index) || index <= previous.step) return { cycle: previous }
+  const cycle = { ...previous, step: index, reading: valid(reading) ? reading : undefined }
+  if (!cycle.reading) return { cycle }
+  const { tokens, window } = cycle.reading
+  if (cycle.baseline === undefined) {
+    cycle.baseline = tokens
+    cycle.suspended = tokens >= thresholds(window).advisory
+  }
+  if (accepted && cycle.fresh === undefined) {
+    cycle.fresh = tokens
+    if (tokens >= thresholds(window).advisory) cycle.suspended = true
+  }
+  const start = successor ? cycle.fresh : cycle.baseline
+  const limits = thresholds(window, calibrated ? start : undefined)
+  const drop = Math.min(4500, Math.ceil(window / 100))
+  if (tokens <= limits.advisory - drop) cycle.advisory = false
+  if (tokens <= limits.urgent - drop) cycle.urgent = false
+  if (!active || cycle.blocked || cycle.suspended || start === undefined || tokens <= start) return { cycle }
+  if (cycle.deferredAt !== undefined && tokens >= cycle.deferredAt + 1000) {
+    cycle.advisory = cycle.urgent = false
+    cycle.deferredAt = undefined
+  }
+  if (tokens >= limits.urgent && !cycle.urgent) return { cycle, level: "urgent" }
+  if (tokens >= limits.advisory && !cycle.advisory && !cycle.finishing) return { cycle, level: "advisory" }
+  return { cycle }
+}

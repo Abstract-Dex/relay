@@ -1,0 +1,7 @@
+{
+  "name": "relay",
+  "version": "0.0.2",
+  "description": "Relay handoff core for isolated interactive terminal evaluations.",
+  "author": { "name": "Rajdeep Basu" },
+  "license": "Apache-2.0"
+}

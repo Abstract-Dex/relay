@@ -30,10 +30,11 @@ verify work, then accept    ──────► handoff_accept → resume moni
 | Skill | Decide when to defer, finish or prepare. Capture intent accurately, account for background work and verify the project on arrival. |
 | User | Set defaults, stop automation, extend the allowance, retry uncertain work and approve cleanup. |
 
-Planned layout is `.claude-plugin/` for packaging, `src/` for the Mod,
-`skills/` for the procedure and `tests/` for synthetic cases. These are
-future locations. Avoid introducing runtime dependencies or a separate
-build for the decision logic.
+The [Phase 2 plugin](../core/README.md) keeps its manifest, native hooks,
+TypeScript sources, skill and tests under `core/`. The
+[synthetic project](../fixtures/csv/CLAUDE.md) lives outside the plugin.
+Claude Code loads the Mod directly without a build step or runtime npm
+dependencies.
 
 ## Host contract to verify
 
@@ -69,8 +70,10 @@ lose that proof. Recover through the user in that case.
 
 ## Measuring context
 
-Use `context.tokens` and `context.window`. The first includes cache reads and
-writes from the latest input. Compare unrounded counts against the full
+The [Phase 1 timing checks](phase1.md) showed that end-of-turn
+measurements can arrive too late. The [core](phase2.md) sums main
+`turn.step` input, cache reads and cache writes, then uses
+`$.session.usage().context.window` for capacity. Compare unrounded counts against the full
 model window. The [status line percentage](https://code.claude.com/docs/en/statusline#context-window-fields)
 may instead use an auto-compact window. Never infer capacity from model names
 or read transcripts. A missing reading, invalid window or post-compaction gap
@@ -92,7 +95,7 @@ A successor must show real progress and growth from its baseline before
 another automatic request. A baseline already at advisory or higher suspends
 automatic handoffs in that session. Manual handoff stays available.
 
-The prototype must establish measurement timing, how to detect stale input,
-and which background activities are observable. Tune the deferral interval
-and the minimum meaningful drop using its traces. Never force a clear when a
-custom auto-compact setting overtakes Relay's warnings.
+The [core evaluation](phase2.md#measurement-and-safety-decisions)
+records the provisional rearming intervals and the limits of background
+activity detection. Never force a clear when a custom auto-compact
+setting overtakes Relay's warnings.
