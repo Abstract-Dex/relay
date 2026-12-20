@@ -46,7 +46,10 @@ Deleting a local note does not erase Claude Code's history.
 
 The [Phase 3 checks](phase3.md) cover synthetic privacy markers,
 conditional writes and human review. The operator verifies file modes
-outside the Mod before launching a fixture. No cleanup path exists yet.
+outside the Mod before launching a fixture. [Confirmed cleanup](controls.md)
+checks retired records and file metadata locally. It never displays or
+sends the note body for confirmation. The optional indicator displays
+phase and allowance only.
 
 ## Release checks
 

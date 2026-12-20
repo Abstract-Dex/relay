@@ -1,5 +1,5 @@
 import { expect, mock, test, type Engine } from "claude-code/testing"
-import type { On, SessionState } from "claude-code"
+import type { On, PromptOrigin, SessionState } from "claude-code"
 import { initial } from "../src/state.ts"
 
 async function simulation($: Engine, on: On, review?: string) {
@@ -24,6 +24,8 @@ async function simulation($: Engine, on: On, review?: string) {
   }
 
   on("session.start", () => ({ cwd }))
+  on("session.version", () => ({ value: { version: "2.1.353" } }))
+  on("command.register", (_, e) => ({ value: { command: e.name } }))
   on("tool.register", (_, e) => ({ value: { tool: "mcp__relay__" + e.name } }))
   on("turn.start", (_, e) => ({ turnId: e.turnId }))
   on("turn.complete", () => ({ text: "" }))
@@ -65,6 +67,9 @@ async function simulation($: Engine, on: On, review?: string) {
     for await (const _ of stream) { /* drain */ }
   }
   return {
+    command: (args: string, origin: PromptOrigin = { kind: "composer" }) => $.command.run({
+      command: "handoff", args, origin, presentation: { isFullscreen: false, columns: 80 },
+    }),
     questions,
     snapshot: () => state,
     output: () => notices.join(" ") + [...files.values()].map(f => f.text).join(" "),
@@ -232,5 +237,62 @@ for (const answer of ["Stay paused", "Other text", "Monitor my next prompt"]) {
     expect(sim.questions).toBe(1)
     expect(sim.events().map(e => e.action)).toEqual(answer === "Monitor my next prompt"
       ? ["armed", "resumed"] : ["armed"])
+  })
+}
+
+test("only a local composer can change the allowance or settings", async ($, on) => {
+  const sim = await simulation($, on)
+  const before = sim.snapshot()
+  const origins: PromptOrigin[] = [{ kind: "plugin", name: "relay", asUser: true },
+    { kind: "sdk" }, { kind: "bridge" }, { kind: "unclassified" }]
+  for (const origin of origins) {
+    for (const action of ["off", "extend", "retry", "new", "cleanup", "cancel", ""]) {
+      expect((await sim.command(action, origin)).text).toContain("Type /handoff")
+    }
+  }
+  expect(sim.snapshot()).toBe(before)
+  const status = await sim.command("status")
+  expect(status.text).toContain("3 remaining")
+  expect(status.text).toContain("unavailable")
+  expect(status.isTextDisplayOnly).toBe(true)
+  expect(sim.snapshot()).toBe(before)
+  expect((await sim.command("off")).text).toContain("Automatic off")
+  expect((await sim.command("extend")).text).toContain("6 remaining")
+  expect((await sim.command("on")).text).toContain("Automatic on")
+})
+
+test("native defaults are read from the plugin manifest and scope", {
+  options: { automatic: false, advisoryPercent: 42, allowance: 7, indicator: true },
+}, async ($, on) => {
+  let count = 0
+  on("ui.status", () => { count++; return { value: undefined } })
+  const sim = await simulation($, on)
+  const status = (await sim.command("status")).text
+  expect(status).toContain("Automatic off")
+  expect(status).toContain("7 remaining")
+  expect(status).toContain("42%")
+  expect(count).toBe(1)
+  await sim.start("A")
+  await sim.step(1)
+  expect(sim.events().at(-1)?.action).toBe("baseline")
+})
+
+for (const invalidConfig of [false, true]) {
+  test(invalidConfig ? "invalid limits explain the settings failure" : "incompatible builds identify the tested host", {
+    options: { allowance: invalidConfig ? 0 : 3 },
+  }, async ($, on) => {
+    const owner = "aaaaaaaa-0000-4000-8000-000000000000"
+    const cwd = "/private/tmp/relay-phase1.abcdefgh/fixture"
+    const notices: string[] = []
+    mock.env(on, { RELAY_CHAIN_ID: owner, RELAY_PRIVATE_CHAIN: owner })
+    on("session.id", () => ({ value: owner }))
+    on("session.start", () => ({ cwd }))
+    on("session.version", () => ({ value: { version: invalidConfig ? "2.1.353" : "2.0.0" } }))
+    on("ui.toast", (_, e) => { notices.push(JSON.stringify(e)); return { value: undefined } })
+    let registrations = 0
+    on("command.register", (_, e) => { registrations++; return { value: { command: e.name } } })
+    await $.session.start({ cwd, surface: "terminal", isInteractive: true })
+    expect(notices.join(" ")).toContain(invalidConfig ? "plugin settings" : "2.1.353")
+    expect(registrations).toBe(0)
   })
 }

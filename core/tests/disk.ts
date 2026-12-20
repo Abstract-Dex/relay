@@ -13,6 +13,10 @@ export function disk(inject?: (path: string, when: "before" | "after") => void) 
         size: new TextEncoder().encode(file?.text ?? "").length }
     },
     async read(path: string) { return files.get(path)?.text ?? "" },
+    async remove(path: string, { ifVersion }: { ifVersion: number }) {
+      const file = files.get(path)
+      return { isDeleted: file?.version === ifVersion && files.delete(path) }
+    },
     async write(path: string, text: string, { ifVersion }: { ifVersion: number }) {
       inject?.(path, "before")
       const version = files.get(path)?.version ?? 0

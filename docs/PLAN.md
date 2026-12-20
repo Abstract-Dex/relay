@@ -2,8 +2,9 @@
 
 **Status** — Phases 1 and 2 passed the isolated macOS exercise.
 See the [prototype results](phase1.md) and [core results](phase2.md).
-Phase 3 passed the [live and simulated recovery checks](phase3.md). Stop here.
-Controls, broader evaluation and release work remain on hold.
+Phase 3 passed the [live and simulated recovery checks](phase3.md).
+Phase 4 passed the [interface checks](phase4.md) in private fixtures.
+Stop here. Comparative evaluation and release work remain on hold.
 
 Relay should let a person leave a long coding task running and return to
 work that still respects their instructions. Two questions determine whether

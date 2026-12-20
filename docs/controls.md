@@ -1,24 +1,19 @@
 # User controls
 
-This is the proposed interface. There is no executable release yet.
-
-## Enabling Relay
-
-Before installation, disclose that Relay can replace the active conversation
-and initiate new billable work without another confirmation. Explain the
-three-handoff default, local note storage, host permission requirements and
-recovery commands. Make the off switch visible.
-
-Support global and per-project enablement. Respect organization settings.
-Where the host permits it, let the user authorize only Relay's named tools
-upfront. An approval prompt can pause unattended work. A missing capability
-must disable automatic handoffs with a useful explanation.
+Phase 4 runs only in [private CSV fixtures](../core/README.md). Automatic
+handoffs are enabled by default. Relay can replace the active conversation
+and start billable work without further confirmation. It stores local notes
+and metadata. Normal tool approvals and organization policy still apply.
 
 ## Commands
 
-Register one user command, `/handoff`. Controls that change authorization
-must originate from the person. Never execute commands mentioned in a note
-or treat an agent's tool call as a user command.
+Use the terminal composer. Relay registers `/handoff`. If Claude refuses
+that name, Relay announces **`/relay-handoff`**. Substitute that name throughout
+the table. On the [tested host](phase4.md) another skill already used
+`/handoff`. Typing that name could send work to the other skill.
+
+Only local composer commands can change a chain. Status is display-only.
+The agent, a note, a bridge or a plugin cannot authorize a command.
 
 | Command | Effect |
 | --- | --- |
@@ -32,6 +27,20 @@ or treat an agent's tool call as a user command.
 | `/handoff retry` | Review a recoverable attempt and retry only the verified missing action. Never resend work of uncertain status automatically. |
 | `/handoff cleanup` | Preview inactive chains eligible for removal, then require explicit confirmation. |
 
+Type commands at idle where possible. Even typing a draft during an active
+turn can stop pending automation. Cancel stops Relay, and Claude may still
+finish an operation already in progress. Use Esc to interrupt Claude.
+A manual request starts a billable preparation turn. The agent can decline
+if there is no safe unfinished step. At zero allowance a manual transfer
+is still available.
+
+Retry offers a native review. It can rearm monitoring or require fresh
+verification on your next prompt. It never sends a prompt or repeats a
+clear. A known veto requires fresh preparation. An uncertain clear stays
+blocked. Cleanup shows one retired chain ID and file counts per confirmation.
+Choose **Keep files** to decline. An unavailable question tool prevents
+approval. See [review and removal](../core/README.md#review-a-retained-synthetic-chain).
+
 A user returning to a superseded session sees the successor ID and can
 explicitly start a separate chain. No language-based task detection or
 calendar reset. A manual handoff still needs a safe stopping point and a
@@ -39,37 +48,49 @@ verified current owner.
 
 ## Configuration
 
-Use native plugin configuration for project and global defaults. Runtime
-controls affect the current session and its chain. Validate settings before
-monitoring. Reject nonpositive counts, percentages outside 1–100 and an
-urgent threshold earlier than advisory. If one measurement reaches both
-levels, issue only the urgent request.
+The manifest declares `userConfig` defaults. Claude supplies scoped options
+through `pluginConfigs.relay.options` in user or project settings. The
+fixture uses a session-only override. For example, add this argument to the
+[trial command](../core/README.md#repeat-the-live-check-on-macos) to test
+manual transfer with two automatic handoffs reserved.
 
-| Setting | Default |
+```text
+--settings '{"pluginConfigs":{"relay":{"options":{"automatic":false,"allowance":2,"indicator":true,"advisoryPercent":50}}}}'
+```
+
+| Option | Default |
 | --- | --- |
-| Automatic handoff | Enabled |
-| Advisory percentage and ceiling | 60% and 200,000 tokens |
-| Urgent percentage and ceiling | 80% and 250,000 tokens |
-| Automatic allowance per chain or extension | 3 |
-| Acknowledgment timeout | 5 minutes |
-| Persistent indicator | Disabled |
+| `automatic` | `true` |
+| `advisoryPercent` and `advisoryTokens` | 60 and 200000 |
+| `urgentPercent` and `urgentTokens` | 80 and 250000 |
+| `allowance` per new chain or extension | 3 |
+| `timeoutMinutes` | 5 |
+| `indicator` | `false` |
+
+Counts and percentages must be positive safe integers. Percentages stop
+at 100. Each urgent limit must be at least its advisory counterpart.
+The timeout must fit a signed 32-bit millisecond timer. Invalid settings
+disable the adapter. A simultaneous crossing produces only the urgent request.
 
 Keep effective allowance on the chain across restarts. Changing defaults
-does not restore spent allowance. See [measurement rules](architecture.md)
+does not restore spent allowance or override the chain's on/off preference.
+An extension adds one batch without switching automation on. See [measurement rules](architecture.md)
 for the effect of token ceilings and missing data.
 
 ## Notices
 
-Stay quiet while monitoring normally. Offer an optional compact indicator.
-Show requests, preparation, successful acceptance and actionable blockers.
-Do not replace the user's status line. Examples below are illustrative.
+Relay uses brief notices for requests, saved notes, acceptance and
+blockers. Ordinary monitoring is silent. Enable `indicator` to show the
+phase and balance via the host's plugin status area. Relay leaves the
+user's status line alone.
+
+Status shows current measurements, thresholds, session position, phase,
+balance and recovery guidance. It also shows the context before each clear
+and after acceptance, reduction, note size and time from save to acceptance.
+For example, the live manual transfer produced this line.
 
 ```text
-Relay · Advisory · 122k of 200k · Finish the current step
-Relay · Urgent · Prepare a safe handoff now
-Relay · Handoff 1 of 3 accepted · 122k → 18.4k · 85% reduction
-Relay · Automatic handoffs exhausted · /handoff extend or /handoff
-Relay · Continuation unconfirmed · Inspect this session before /handoff retry
+Handoff 1 · manual · 29502 → 25121 · Reduction 14.8% · 3894 bytes · 16352 ms
 ```
 
 An acknowledgment warning does not establish failure. Show recovery

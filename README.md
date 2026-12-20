@@ -5,6 +5,11 @@ conversation, in the same terminal. The agent chooses a safe place to stop.
 Relay saves a short handoff note, switches conversations and asks the next
 agent to verify the work before continuing.
 
+**Phase 4 added [terminal controls](docs/controls.md) for isolated CSV trials.**
+On Claude Code 2.1.353 the [live checks](docs/phase4.md) covered automatic
+and manual transfers, recovery, allowance changes and confirmed cleanup.
+Relay uses `/relay-handoff` if the host refuses `/handoff`.
+
 **Phase 3 passed the [live and simulated recovery checks](docs/phase3.md).**
 Three unattended CSV runs crossed three sessions each. After a crash or
 dropped prompt, the verified successor continued only after human review
@@ -14,7 +19,6 @@ and a new prompt. No recovery repeated an edit or charged a handoff twice.
 ran the task across three sessions in one Claude Code 2.1.353 terminal.
 The [results and limits](docs/phase2.md) separate live observations from
 synthetic checks. The adapter is restricted to disposable fixtures.
-The planned user commands remain future work.
 
 The [Phase 1 report](docs/phase1.md) records the original feasibility
 test, three live failure cases and the lessons that shaped the core.
@@ -61,9 +65,9 @@ Ordinary tool permissions still apply. Unattended work may pause for approval.
 | Acknowledgment warning | Five minutes |
 | Always-visible indicator | Off |
 
-The planned [user controls](docs/controls.md) include `/handoff` for a manual
+The [user controls](docs/controls.md) include `/handoff` for a manual
 handoff, `/handoff off` to disable automation and `/handoff cancel` to stop a
-pending transition. These commands are design examples.
+pending transition. Use the command name shown by Relay in the fixture.
 
 Relay targets interactive Claude Code terminals on macOS and Linux. It uses
 a TypeScript Mod and a skill. No cctop installation, status line changes,
@@ -71,8 +75,9 @@ separate server or terminal launcher are required by the design.
 
 ## Privacy
 
-Relay will keep agent-authored notes and chain metadata under
-`~/.local/share/handoff/`. Notes may contain private project information.
+The [test setup](core/README.md) keeps agent-authored notes and chain
+metadata in a private temporary directory. The planned release location
+is `~/.local/share/handoff/`. Notes may contain private project information.
 The successor receives the note as a tool result in the normal Claude Code
 conversation. Relay will make no independent network requests, collect no
 telemetry and perform no transcript searches. Read the [privacy model](docs/privacy.md)

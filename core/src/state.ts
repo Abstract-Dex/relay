@@ -1,6 +1,6 @@
 import type { Level } from "./monitor.ts"
 
-type Phase = "monitoring" | "requested" | "ready" | "clearing" | "continuing" | "awaiting" | "recovery"
+type Phase = "monitoring" | "requested" | "ready" | "clearing" | "continuing" | "awaiting" | "recovery" | "retired"
 type Mode = "automatic" | "manual"
 type Attempt = {
   id: number, predecessor: string, turn: string, mode: Mode, level: Level,
@@ -12,12 +12,16 @@ export type Chain = {
   automatic: boolean, remaining: number, attempt?: Attempt
 }
 
-export function initial(owner: string): Chain {
+export function initial(owner: string, automatic = true, remaining = 3): Chain {
   return { owner, lineage: [owner], turn: "", answered: false, phase: "monitoring",
-    automatic: true, remaining: 3 }
+    automatic, remaining }
 }
 
+export type Control = "on" | "off" | "retire"
+
 type Event =
+  | { type: Control }
+  | { type: "extend", grant: number }
   | { type: "start", turn: string, continuation: boolean }
   | { type: "request", mode: Mode, level: Level }
   | { type: "saved", version: number, bytes: number }
@@ -26,7 +30,19 @@ type Event =
 
 // No host effects. A rejected or repeated event never authorizes a dispatch.
 export function transition(s: Chain, e: Event): Chain {
+  if (s.phase === "retired") return s
   const a = s.attempt
+  if (e.type === "on" || e.type === "off") {
+    const automatic = e.type === "on"
+    if (s.automatic === automatic) return s
+    const cancel = !automatic && a?.mode === "automatic" && s.phase !== "monitoring"
+    return { ...s, automatic, phase: cancel ? "recovery" : s.phase }
+  }
+  if (e.type === "extend" && Number.isSafeInteger(e.grant) && e.grant > 0 &&
+      Number.isSafeInteger(s.remaining + e.grant))
+    return { ...s, remaining: s.remaining + e.grant }
+  if (e.type === "retire" && s.phase === "monitoring" && (!s.turn || s.answered))
+    return { ...s, phase: "retired" }
   const bound = !!s.turn && a?.turn === s.turn && a.predecessor === s.owner
   const receiving = s.phase === "awaiting" && a?.successor === s.owner && !!s.turn
   if (e.type === "replace" && (s.phase === "clearing" || s.phase === "recovery") &&
@@ -54,7 +70,7 @@ export function transition(s: Chain, e: Event): Chain {
       return { ...s, turn: e.turn, answered: false, phase: e.continuation ? "awaiting" : "monitoring" }
     case "request":
       if (!s.turn || s.answered || (e.mode === "automatic" && !s.automatic)) return s
-      if (s.phase === "requested" && bound && a.level === "advisory" && e.level === "urgent")
+      if (s.phase === "requested" && bound && a.mode === e.mode && a.level === "advisory" && e.level === "urgent")
         return { ...s, attempt: { ...a, level: "urgent" } }
       if (s.phase !== "monitoring") return s
       return { ...s, phase: "requested", attempt: { id: (a?.id ?? 0) + 1, mode: e.mode,
@@ -94,6 +110,7 @@ export function transition(s: Chain, e: Event): Chain {
 // successor can only receive verification tools in a new human-led turn.
 export function review(chain: Chain, action: string) {
   const a = chain.attempt
+  if (chain.phase === "retired") return "uncertain"
   if (a?.successor === chain.owner && !a.accepted) return "verify"
   if (a?.clearing && !a.successor && action !== "no-replacement") return "uncertain"
   return "monitor"

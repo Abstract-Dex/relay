@@ -26,7 +26,10 @@ plugin's configuration.
 
 ## Synthetic core checkpoints
 
-The [Phase 3 core](phase3.md) uses schema 2. The first record is created
+The [Phase 4 core](phase4.md) writes schema 3 and can replay schema 2
+from [Phase 3](phase3.md). Schema 3 records initial preferences, explicit
+grants, control events and retirement. The fixture creates its first
+checkpoint at arming so preferences survive without a handoff. The first record is created
 exclusively. Each subsequent update conditionally writes the last verified
 record to `previous.json`, then commits the new head to `state.json`.
 Both files have a 1 MiB limit. A mismatch, incomplete pair or unsupported
@@ -38,9 +41,20 @@ The core uses a private substitute root and a separate operator-side
 mode check before launch. The confirmation variable names the chain.
 It does not prove that the files remain private after the check.
 
+The initial session ID names this private directory for the whole trial.
+A new task uses a random UUID prefix within the same directory, for example
+`<task-id>.state.json`, `<task-id>.previous.json` and
+`notes/<task-id>.<session-id>.md`. A versioned `<session-id>.binding`
+selects the new task for the initiating session. Other sessions need one
+unambiguous active lineage. A stale binding blocks startup. Confirmed cleanup
+deletes only the previewed retired task's verified notes and two checkpoints.
+Directories and binding markers remain. See [ADR 0010](adr/0010-terminal-controls.md).
+
 ## Operational metadata
 
-A proposed synthetic snapshot follows. IDs are shortened for readability.
+This shortened design example illustrates the information kept. The
+fixture stores a replayable event list in [Snapshot](../core/src/recovery.ts)
+and derives the per-attempt metrics locally.
 
 ```json
 {

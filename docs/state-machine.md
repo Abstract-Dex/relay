@@ -86,7 +86,23 @@ only arms a future human turn. It does not retry an effect at startup.
 Reviewing a predecessor invalidates any draft before fresh preparation.
 A verified successor without acceptance must read and verify again in
 the next human turn. Ambiguous ownership or a clear without a known
-outcome blocks rearming. The user commands below remain planned.
+outcome blocks rearming. Use the [retry command](controls.md)
+to review in place. A preference or allowance change preserves the
+outcome of the last transition, including an uncertain clear.
+
+## Terminal actions
+
+A manual request needs an idle owner. The adapter waits until the command
+returns, rechecks idle, and requires both a native submission receipt and
+a new main turn before opening preparation. A missing start times out.
+Only a verified automatic switch costs one handoff. Turning automation off
+during an automatic attempt enters recovery. Enabling it again cannot
+revive the attempt.
+
+Only a quiet, resolved chain can be retired for a new task. A superseded
+session can branch from a quiet chain without modifying its successor.
+Retirement is terminal and makes a chain eligible for confirmed cleanup.
+See [ADR 0010](adr/0010-terminal-controls.md).
 
 ## Accounting and retries
 

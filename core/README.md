@@ -1,6 +1,6 @@
 # Relay core
 
-Phase 3 is for isolated evaluations. A successful preparation can replace
+Phase 4 is for isolated evaluations on Claude Code 2.1.353. A successful preparation can replace
 the active conversation and initiate billable turns. The terminal adapter
 only arms in a private [CSV fixture](../fixtures/csv/CLAUDE.md)
 with an explicitly supplied initial session ID. Keep it out of real
@@ -17,7 +17,7 @@ projects. The Mod uses only native APIs. The fixture setup uses Node for a separ
   idle checks, replacement, delivery and the five-minute acknowledgment
   warning. Recovery never resends a prompt.
 - [note.ts](src/note.ts) validates sections and measures the entire
-  consolidated Markdown in UTF-8. The [skill](skills/handoff/SKILL.md)
+  consolidated Markdown in UTF-8. The [skill](skills/prepare-handoff/SKILL.md)
   guides the agent's judgment. Corrections identify what they supersede.
   Earlier wording remains visible. The Mod cannot infer changes to intent.
 - [storage.ts](src/storage.ts) requires pre-created private directories,
@@ -26,6 +26,10 @@ projects. The Mod uses only native APIs. The fixture setup uses Node for a separ
   separately so a failed update cannot silently reset the chain.
 - [recovery.ts](src/recovery.ts) checks both records and replays their
   metadata through the transition rules before allowing human review.
+- [settings.ts](src/settings.ts) validates native plugin options.
+  [report.ts](src/report.ts) derives status and transition metrics from
+  private events. [chains.ts](src/chains.ts) selects tasks and previews
+  retired records for conditional cleanup.
 - [register.ts](src/register.ts) binds the main turn to native hooks and
   serves four permission-checked tools. The fixture permits only known
   foreground activity. The Mod never sets permissions.
@@ -40,16 +44,25 @@ access to two synthetic edits, six exact commands and the four Relay tools
 for this session only. The test commands execute the edited JavaScript.
 Review the [fixture instructions](../fixtures/csv/CLAUDE.md) first.
 For an assisted check omit the allow rules. Never approve prompts during
-the timed exercise. Press Esc to interrupt.
+the timed exercise. Press Esc to interrupt. Claude can remember folder
+trust. The extra built-in `AskUserQuestion` is available for native review
+and cleanup dialogs and receives no permission grant.
+
+The example uses the default allowance of three. For the optional session
+override, see [settings](../docs/controls.md#configuration). Keep the
+temporary root and initial ID privately if you intend to reopen the trial.
+The example retains them as shell variables for the current terminal.
 
 ```sh
 claude plugin validate core --strict
 claude plugin test core
+root=$(umask 077 && mktemp -d /private/tmp/relay-phase1.XXXXXXXX)
+RELAY_CHAIN_ID=$(uuidgen | tr '[:upper:]' '[:lower:]')
 (
   set -eu
   umask 077
+  test -n "$root" && test -n "$RELAY_CHAIN_ID" || exit 1
   repo=$PWD
-  root=$(mktemp -d /private/tmp/relay-phase1.XXXXXXXX)
   mkdir "$root/fixture" "$root/data" "$root/relay" "$root/relay/.claude-plugin"
   cp fixtures/csv/* "$root/fixture/"
   cp core/.claude-plugin/plugin.json "$root/relay/.claude-plugin/"
@@ -59,7 +72,6 @@ claude plugin test core
   git add .
   echo 'Local user edit. Keep this line.' >> README.md
   node --test
-  RELAY_CHAIN_ID=$(uuidgen | tr '[:upper:]' '[:lower:]')
   export RELAY_CHAIN_ID RELAY_REVIEW=0 CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1
   export RELAY_CSV_CALIBRATION=1
   chain="$root/data/chains/$RELAY_CHAIN_ID"
@@ -67,7 +79,7 @@ claude plugin test core
   node "$repo/fixtures/check-storage.mjs" "$chain"
   export RELAY_PRIVATE_CHAIN="$RELAY_CHAIN_ID"
   claude --permission-mode manual --strict-mcp-config \
-    --tools Read Edit Bash Skill ToolSearch \
+    --tools Read Edit Bash Skill ToolSearch AskUserQuestion \
     --session-id "$RELAY_CHAIN_ID" --plugin-dir "$root/relay" \
     --allowedTools "Edit(/$PWD/csv.mjs)" "Edit(/$PWD/csv.test.mjs)" \
     'Bash(git status)' 'Bash(git diff)' 'Bash(node check.mjs regression)' \
@@ -77,7 +89,12 @@ claude plugin test core
 )
 ```
 
-Check the armed event in the private chain's `state.json`. Enter the
+**On the tested host, use `/relay-handoff status` because another skill
+owns `/handoff`.** When Relay registers the preferred command without
+a conflict, use `/handoff status`. Check for monitoring and three remaining
+at idle. Use the same prefix for every
+[command](../docs/controls.md). If the adapter reports disabled, check
+the build, configuration and private storage before proceeding. Enter the
 [exercise prompt](../docs/evaluation.md#experiment-1--can-a-task-cross-two-session-boundaries)
 once. No other input should be needed. Each predecessor gets one
 `notes/<session-id>.md`. Interrupted or ambiguous transitions require human
@@ -94,16 +111,18 @@ fixture will then usually finish without a handoff.
 ## Review a retained synthetic chain
 
 Stop other writers first. Inspect the private metadata and the intended
-session. Keep the original chain ID, fixture folder, data directory and
+session. The current owner is recorded in the `owner` field of `state.json`
+or the active task's `<task-id>.state.json` after `new`. Match the binding
+and lineage before using this ID. Stop if the choice is ambiguous.
+Keep the original chain ID, fixture folder, data directory and
 plugin copy. In the example above, repeat only the launch setup with
 `umask 077`, the original paths and ID, background tasks disabled, and
-`RELAY_REVIEW=1`. Re-run the storage check before exporting
+`RELAY_REVIEW=0`. Re-run the storage check before exporting
 `RELAY_PRIVATE_CHAIN`. Use `--resume` with the current owner ID in place
-of `--session-id`. For this review launch only, use
-`--tools Read Edit Bash Skill ToolSearch AskUserQuestion`. Claude Code
-2.1.353 needs that last tool to display the native review question.
-Leave `--allowedTools` unchanged. Dismissing the question or omitting
-the tool leaves Relay paused. Never initialize the repository or edit
+of `--session-id`. Retain the same `--tools` and `--allowedTools` arguments.
+Inspect `/handoff status` and type `/handoff retry` to review. Alternatively,
+`RELAY_REVIEW=1` asks at launch. Dismissing the question or omitting
+`AskUserQuestion` leaves Relay paused. Never initialize the repository or edit
 the README again during recovery.
 
 Existing records stay paused without explicit review. Choose **Stay
@@ -122,6 +141,26 @@ or recreate missing state. The local ID and note location are for recovery
 only. Keep them out of prompts. The host must retain the session for resume
 to work. Closing a session does not undo project changes.
 
+## Stop and remove a trial
+
+Use `/handoff cancel` for a pending attempt, or `/handoff off` to disable
+automatic requests in this chain, including its successors. Check status.
+An explicit manual handoff can still start work. Use `/handoff on` to
+restore the preference. Resolve any pending recovery separately.
+
+After completing a task, `/handoff new` creates a new chain in the same
+conversation. It leaves project edits and the old notes in place. Run
+`/handoff cleanup` to preview a retired chain. Confirm only the identified
+inactive test chain. Repeat for any additional retired chains.
+
+Exit all trial terminals. Omit `--plugin-dir` and the trial arguments on
+the next launch. This local load needs no plugin uninstall or settings
+edit. The example's subshell scopes the environment and umask. The private
+root still contains the plugin copy, repository, binding markers and any
+remaining checkpoints and notes. After any needed recovery, remove just
+that verified disposable root using the operating system. Claude's session
+history and workspace trust are separate and follow host retention.
+
 ## Offline checks
 
 Run `claude plugin validate core --strict` and `claude plugin test core`
@@ -131,5 +170,5 @@ from the temporary plugin into `core/.claude-plugin/types/claude-code/`
 and run `tsc -p core`. Generated types are ignored. Keep connected tool
 schemas, notes, session IDs and local state out of the repository.
 
-See the [Phase 3 results](../docs/phase3.md) for tested recovery behavior
+See the [interface checks](../docs/phase4.md) and [Phase 3 results](../docs/phase3.md) for tested recovery behavior
 and host limitations.

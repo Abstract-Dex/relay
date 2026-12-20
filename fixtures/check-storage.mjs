@@ -23,11 +23,11 @@ try {
   for (const dir of [root, data, data + '/chains', directory, directory + '/notes']) verify(dir, true)
   for (const name of readdirSync(directory)) {
     if (name === 'notes') continue
-    check(name === 'state.json' || name === 'previous.json')
+    check(/^(?:[a-f0-9-]{36}\.)?(?:state|previous)\.json$|^[a-f0-9-]{36}\.binding$/.test(name))
     verify(directory + '/' + name, false)
   }
   for (const name of readdirSync(directory + '/notes')) {
-    check(/^[a-f0-9-]{36}\.md$/.test(name))
+    check(/^(?:[a-f0-9-]{36}\.)?[a-f0-9-]{36}\.md$/.test(name))
     verify(directory + '/notes/' + name, false)
   }
 } catch {

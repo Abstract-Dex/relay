@@ -1,7 +1,59 @@
 {
   "name": "relay",
-  "version": "0.0.2",
+  "version": "0.0.4",
   "description": "Relay handoff core for isolated interactive terminal evaluations.",
-  "author": { "name": "Rajdeep Basu" },
-  "license": "Apache-2.0"
+  "author": {
+    "name": "Rajdeep Basu"
+  },
+  "license": "Apache-2.0",
+  "userConfig": {
+    "automatic": {
+      "type": "boolean",
+      "title": "Automatic handoffs",
+      "description": "Allow verified transitions to start billable turns.",
+      "default": true
+    },
+    "advisoryPercent": {
+      "type": "number",
+      "title": "Advisory percentage",
+      "description": "Percentage of the full context window.",
+      "default": 60
+    },
+    "advisoryTokens": {
+      "type": "number",
+      "title": "Advisory ceiling",
+      "description": "Maximum token count before advisory.",
+      "default": 200000
+    },
+    "urgentPercent": {
+      "type": "number",
+      "title": "Urgent percentage",
+      "description": "Percentage of the full context window.",
+      "default": 80
+    },
+    "urgentTokens": {
+      "type": "number",
+      "title": "Urgent ceiling",
+      "description": "Maximum token count before urgent preparation.",
+      "default": 250000
+    },
+    "allowance": {
+      "type": "number",
+      "title": "Handoffs per batch",
+      "description": "Initial allowance and extension size.",
+      "default": 3
+    },
+    "timeoutMinutes": {
+      "type": "number",
+      "title": "Acknowledgment timeout",
+      "description": "Minutes to wait before warning. Never resends.",
+      "default": 5
+    },
+    "indicator": {
+      "type": "boolean",
+      "title": "Persistent indicator",
+      "description": "Show Relay state below the prompt.",
+      "default": false
+    }
+  }
 }

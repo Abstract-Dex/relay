@@ -455,3 +455,35 @@ test("secondary transitions also survive faults on both sides of each checkpoint
     }
   }
 })
+
+for (const veto of [true, false]) {
+  test("preference changes preserve the clear outcome during review, veto " + veto, async () => {
+    const f = fixture()
+    f.host.clear = async () => {
+      if (veto) return undefined
+      throw Error("unconfirmed")
+    }
+    await f.transfer()
+    await f.run.flush()
+    for (const action of ["off", "on", "extend"] as const) await f.run.control(action)
+    const item = (await f.open())!
+    expect(item.saved.remaining).toBe(6)
+    expect(item.saved.phase).toBe("recovery")
+    if (veto) expect((await item.resume()).phase).toBe("monitoring")
+    else await expect(item.resume()).rejects.toThrow("Uncertain")
+    expect(f.effects.prompts).toBe(0)
+  })
+}
+
+test("off invalidates a saved automatic handoff and on cannot revive it", async () => {
+  const f = fixture()
+  await f.save()
+  await f.run.control("off")
+  await f.run.control("on")
+  await f.run.complete("one", true)
+  f.run.quiet = true
+  await f.run.idle()
+  expect((await f.open())?.saved.phase).toBe("recovery")
+  expect(f.effects.loads).toBe(0)
+  expect(f.run.remaining).toBe(3)
+})

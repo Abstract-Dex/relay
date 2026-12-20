@@ -52,8 +52,9 @@ a permission change or an allowance override.
 | `handoff_read()` | Return the single consolidated note bound to the verified successor. Refuse unrelated or superseded sessions. Repeated reads return the same note for this attempt. |
 | `handoff_accept()` | Acknowledge retrieval and successful verification. Refuse before read or from another session. Repeat calls return the original result. |
 
-Qualification and permission behavior must be tested against the host.
-Combining decision and preparation in one tool is the proposed interface.
+Claude Code 2.1.353 exposes these tools as `mcp__relay__<name>`.
+The companion skill is `relay:prepare-handoff`. Manual preparation starts
+in a fresh main turn in the current session and uses the same tool checks.
 Never parse prose in the assistant's final answer to infer a tool decision.
 
 ### Note contract
@@ -125,7 +126,7 @@ Apply every [clear condition](state-machine.md). When the host confirms a
 different ID for the expected transition, persist the successor and charge
 the attempt if automatic. Submit this fixed prompt once under Relay's identity.
 
-> Continue the existing task. Follow the handoff skill and current project
+> Continue the existing task. Follow the relay:prepare-handoff skill and current project
 > instructions. Call handoff_read, verify the working state, then call
 > handoff_accept before editing. If the note conflicts with the project or
 > you cannot verify it, stop and explain the problem.

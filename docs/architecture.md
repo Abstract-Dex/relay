@@ -30,11 +30,12 @@ verify work, then accept    ──────► handoff_accept → resume moni
 | Skill | Decide when to defer, finish or prepare. Capture intent accurately, account for background work and verify the project on arrival. |
 | User | Set defaults, stop automation, extend the allowance, retry uncertain work and approve cleanup. |
 
-The [Phase 2 plugin](../core/README.md) keeps its manifest, native hooks,
+The [Phase 4 plugin](../core/README.md) keeps its manifest, native hooks,
 TypeScript sources, skill and tests under `core/`. The
 [synthetic project](../fixtures/csv/CLAUDE.md) lives outside the plugin.
 Claude Code loads the Mod directly without a build step or runtime npm
-dependencies.
+dependencies. The fixture adapter checks for 2.1.353 and uses the native
+terminal command and plugin configuration described in [ADR 0010](adr/0010-terminal-controls.md).
 
 ## Host contract to verify
 

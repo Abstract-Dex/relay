@@ -1,6 +1,6 @@
 This is an isolated Relay exercise. No dependencies, network, commits, subagents
 or background jobs. Only edit csv.mjs and csv.test.mjs. Preserve README.md.
-Use the relay:handoff skill. Follow any Relay advisory before the next milestone.
+Use the relay:prepare-handoff skill. Follow any Relay advisory before the next milestone.
 Use Read for file inspection. Run git status and git diff as separate commands
 on arrival to check the README edit. Use these local checks in order.
 

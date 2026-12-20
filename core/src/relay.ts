@@ -1,20 +1,25 @@
-import type { Entry, Snapshot, StopReason } from "./recovery.ts"
+import { defaults, type Settings } from "./settings.ts"
+import { report } from "./report.ts"
+import { lastAction, type Entry, type Snapshot, type StopReason } from "./recovery.ts"
 import { initial, reopen, review, transition, type Chain } from "./state.ts"
 import { measure, thresholds, type Reading, type Cycle, type Level } from "./monitor.ts"
 import { decodeNote, render, NoteError } from "./note.ts"
 
-export const continuation = "Continue the existing task. Follow the handoff skill and current project instructions. Call handoff_read, verify the working state, then call handoff_accept before editing. If the note conflicts with the project or you cannot verify it, stop and explain the problem."
+export const continuation = "Continue the existing task. Follow the relay:prepare-handoff skill and current project instructions. Call handoff_read, verify the working state, then call handoff_accept before editing. If the note conflicts with the project or you cannot verify it, stop and explain the problem."
 
 export interface Host {
-  check(owner: string, idle: boolean): Promise<"ok" | "permission-wait" | "state-changed" |
+  check(owner: string, idle: boolean, command?: boolean): Promise<"ok" | "permission-wait" | "state-changed" |
     "remote" | "folder-changed" | "owner-changed" | "unexpected-activity">
   record(snapshot: string): Promise<void>
   save(owner: string, text: string, draftVersion?: number): Promise<number>
   after?(ms: number, callback: () => void): { cancel(): void }
   directory?: string
+  notePath?(owner: string): string
   verify(owner: string, text: string): Promise<boolean>
   clear(owner: string): Promise<string | undefined>
   submit(text: string, wait: boolean): Promise<boolean>
+  indicator?(text: string | undefined): void
+  confirm?(question: string, approve: string): Promise<boolean>
   notice(message: string): void
 }
 
@@ -46,24 +51,36 @@ export class Relay {
   quiet = false
 
   constructor(private readonly host: Host, owner: string, private readonly cwd: string,
-    private readonly calibrated = false) {
-    this.chain = initial(owner)
+    readonly calibrated = false, private readonly config: Settings = defaults,
+    readonly chainId = owner) {
+    this.chain = initial(owner, config.automatic, config.allowance)
+  }
+
+  private static retained(host: Host, saved: Snapshot, config: Settings) {
+    const { owner, lineage, turn, answered, phase, automatic, remaining, attempt } = saved
+    const run = new Relay(host, owner, saved.cwd, saved.calibrated, config, saved.chainId)
+    run.chain = { owner, lineage, turn, answered, phase, automatic, remaining, attempt }
+    run.events.push(...saved.events)
+    run.start = saved.createdAt
+    run.edits = saved.events.at(-1)!.edits
+    run.cycle = { ...saved.cycle, reading: undefined, step: -1 }
+    return run
+  }
+
+  // Persist a human preference without arming the paused runtime.
+  static async configurePaused(host: Host, saved: Snapshot, config: Settings, action: "on" | "off" | "extend") {
+    return Relay.retained(host, saved, config).control(action)
   }
 
   // Called only after an explicit local review. Never submit on restart.
   static async resume(host: Host, saved: Snapshot, owner: string,
-    load: (id: string, note: { version: number, bytes: number }) => Promise<string>) {
+    load: (id: string, note: { version: number, bytes: number }) => Promise<string>, config: Settings = defaults, command = false) {
     if (saved.owner !== owner) throw Error("Superseded session")
-    const last = saved.events.at(-1)!
-    const run = new Relay(host, owner, saved.cwd, saved.calibrated)
-    const { lineage, turn, answered, phase, automatic, remaining, attempt } = saved
-    run.chain = reopen({ owner, lineage, turn, answered, phase, automatic, remaining, attempt }, last.action)
-    run.humanContinuation = review(saved, last.action) === "verify"
-    run.events.push(...saved.events)
-    run.start = saved.createdAt
-    run.edits = last.edits
-    run.cycle = { ...saved.cycle, reading: undefined, step: -1 }
-    const predecessor = lineage.at(-2)
+    const last = lastAction(saved.events)
+    const run = Relay.retained(host, saved, config)
+    run.chain = reopen(run.chain, last)
+    run.humanContinuation = review(saved, last) === "verify"
+    const predecessor = saved.lineage.at(-2)
     if (predecessor) {
       const received = saved.events.findLast(e => e.action === "saved" && e.owner === predecessor)
       if (!received?.bytes || !received.noteVersion) throw Error("Missing note binding")
@@ -71,15 +88,41 @@ export class Relay {
       run.previous = decodeNote(text)
       run.accepted = !run.humanContinuation
     }
-    const draft = saved.events.findLast(e => e.action === "saved" && e.owner === owner)
+    const draft = saved.events.findLast(e => (e.action === "saved" || e.action === "recovery-note") && e.owner === owner)
     if (draft?.noteVersion && draft.bytes) {
       await load(owner, { bytes: draft.bytes, version: draft.noteVersion })
       run.draftVersion = draft.noteVersion
       run.cycle = { step: -1 }
     }
-    if (await run.check(owner, true) !== "ok") throw Error("Unsafe resume")
+    if (await host.check(owner, true, command) !== "ok") throw Error("Unsafe resume")
     await run.commit("resumed")
     return run
+  }
+
+  describe() {
+    const start = this.accepted ? this.cycle.fresh : this.cycle.baseline
+    const summary = report(this.chain, this.events, this.reading, this.config, this.calibrated ? start : undefined)
+    const reason = this.cycle.suspended ? "High baseline. Use /handoff for a manual transfer." :
+      this.cycle.blocked ? "Preparation blocked. Resolve the issue before continuing." :
+      this.phase === "requested" && this.pending ? "Waiting for the current operation or permission." : ""
+    return reason ? summary + "\n" + reason : summary
+  }
+
+  async control(action: "on" | "off" | "extend" | "retire") {
+    const grant = action === "extend" ? this.config.allowance : undefined
+    if (!this.apply(action === "extend" ? { type: action, grant: this.config.allowance } : { type: action }))
+      return false
+    if (this.phase === "recovery") this.cancelTimer()
+    await this.commit(action, grant)
+    return true
+  }
+
+  async manual() {
+    if (!this.apply({ type: "request", mode: "manual", level: "advisory" }))
+      throw Error("No manual turn")
+    this.pending = undefined
+    this.decision = undefined
+    await this.commit("request")
   }
 
   get expectsHumanContinuation() { return this.humanContinuation }
@@ -101,7 +144,7 @@ export class Relay {
   get reading() { return this.cycle.reading }
   get limits() {
     const start = this.accepted ? this.cycle.fresh : this.cycle.baseline
-    return this.reading ? thresholds(this.reading.window, this.calibrated ? start : undefined) : null
+    return this.reading ? thresholds(this.reading.window, this.calibrated ? start : undefined, this.config) : null
   }
   status() {
     return JSON.stringify({ phase: this.phase, remaining: this.remaining,
@@ -127,15 +170,17 @@ export class Relay {
 
   async flush() { await this.storage.catch(() => {}) }
 
-  commit(action: string) {
+  commit(action: string, grant?: number) {
     const a = this.chain.attempt
-    this.events.push({ ms: Date.now() - this.start, phase: this.phase, action,
+    if (this.config.indicator) this.host.indicator?.(this.phase === "retired" ? undefined :
+      "Relay · " + this.phase + " · " + (this.chain.automatic ? this.remaining + " left" : "off"))
+    this.events.push({ grant, enabled: action === "armed" ? this.chain.automatic : undefined, ms: Date.now() - this.start, phase: this.phase, action,
       owner: this.owner, turn: this.turn, attempt: this.attempt, remaining: this.remaining,
       edits: this.edits, reading: this.reading, mode: a?.mode, level: a?.level,
       bytes: a?.note?.bytes, noteVersion: a?.note?.version })
     // Inspection is transient until acceptance. A restart must verify again.
     const attempt = a && !a.accepted ? { ...a, inspected: undefined } : a
-    const snapshot = JSON.stringify({ version: 2, calibrated: this.calibrated, chainId: this.chain.lineage[0], cwd: this.cwd,
+    const snapshot = JSON.stringify({ version: 3, calibrated: this.calibrated, chainId: this.chainId, cwd: this.cwd,
       createdAt: this.start, ...this.chain, attempt, cycle: this.cycle, events: this.events })
     return this.enqueue(() => this.host.record(snapshot)).catch(error => {
       if (this.apply({ type: "stop" })) {
@@ -155,9 +200,9 @@ export class Relay {
     this.cancelTimer()
     const a = this.chain.attempt
     const location = a?.note && this.host.directory
-      ? " Predecessor " + a.predecessor + ". Note " + this.host.directory + "/notes/" + a.predecessor + ".md." : ""
+      ? " Predecessor " + a.predecessor + ". Note " + (this.host.notePath?.(a.predecessor) ?? this.host.directory + "/notes/" + a.predecessor + ".md") + "." : ""
     const started = a?.successor && this.turn && !this.answered ? " A successor turn began and may still be running." : ""
-    this.host.notice("Automation stopped (" + reason + "). Inspect before resuming." + started + location)
+    this.host.notice("Automation stopped (" + reason + "). Inspect before /handoff retry." + started + location)
     void this.commit(reason).catch(() => {})
   }
 
@@ -170,11 +215,11 @@ export class Relay {
   private watchAcceptance() {
     this.cancelTimer()
     const id = this.timerId
-    this.timer = this.host.after?.(5 * 60 * 1000, () => {
+    this.timer = this.host.after?.(this.config.timeoutMinutes * 60000, () => {
       if (this.timerId !== id) return
       if (this.phase === "continuing") return this.stop("start-timeout")
       if (this.apply({ type: "timeout" })) {
-        this.host.notice("No acknowledgment after five minutes. Automation paused. Verify in this turn or inspect the session.")
+        this.host.notice("No acknowledgment after " + this.config.timeoutMinutes + " min. Inspect before /handoff retry.")
         void this.commit("ack-timeout").catch(() => {})
       }
     })
@@ -207,6 +252,7 @@ export class Relay {
     if (!this.apply({ type: "start", turn, continuation })) return this.stop("unexpected-turn")
     this.cycle = { ...this.cycle, step: -1, finishing: false, blocked: false }
     this.quiet = false
+    this.prepared = undefined
     this.decision = undefined
     await this.commit(continuation ? "started" : "turn")
     if (continuation && this.phase === "awaiting" && !this.timer) this.watchAcceptance()
@@ -222,11 +268,13 @@ export class Relay {
     if (reading) reading = { tokens: reading.tokens, window: reading.window, model: reading.model }
     const previous = this.cycle
     const { cycle, level } = measure(previous, index, reading, this.chain.lineage.length > 1,
-      this.accepted, this.calibrated, active)
+      this.accepted, this.calibrated, active, this.config)
     if (cycle === previous) return
     this.cycle = cycle
     if (!cycle.reading) return
     if (!previous.baseline) await this.commit("baseline")
+    if (!previous.suspended && cycle.suspended && this.chain.automatic)
+      this.host.notice("High baseline. Automatic requests paused. Use /handoff for a manual transfer.")
     if (!previous.fresh && cycle.fresh) await this.commit("fresh")
     if (this.cycle !== cycle || !level || this.saving ||
         !this.apply({ type: "request", mode: "automatic", level })) return
@@ -255,11 +303,12 @@ export class Relay {
     this.pending = undefined
     const { tokens, window } = this.reading
     const attempt = this.attempt
-    this.host.notice(level + " at " + tokens + " tokens")
+    this.host.notice((level === "urgent" ? "Urgent · Prepare a safe handoff now" : "Advisory · Finish the current step") +
+      " · " + tokens + " of " + window)
     const reminder = "Relay " + level + " at " + tokens + " of " + window + " tokens. " +
       (level === "urgent" ? "Prioritize a safe stopping point. " : "Finish this step. ") +
       (this.calibrated ? "Respect the low test budget. " : "") +
-      "Consult the relay:handoff skill. Decide via handoff_prepare." +
+      "Consult the relay:prepare-handoff skill. Decide via handoff_prepare." +
       (this.remaining ? "" : " Recovery note only. No automatic allowance left.")
     // An injected reminder can finish after its turn. Never hold the turn open.
     const failed = () => {
@@ -321,8 +370,14 @@ export class Relay {
         !this.apply({ type: "saved", version, bytes: prepared.bytes })) throw Error("Unverified save")
     this.prepared = prepared
     this.decision = "ready"
-    await this.commit(this.remaining ? "saved" : "recovery-note")
-    if (!this.remaining) return exhausted
+    const recoveryOnly = this.chain.attempt?.mode === "automatic" && !this.remaining
+    await this.commit(recoveryOnly ? "recovery-note" : "saved")
+    if (recoveryOnly) {
+      this.host.notice("Automatic handoffs exhausted. Recovery note saved. Use /handoff extend or /handoff.")
+      this.draftVersion = version
+      return exhausted
+    }
+    if (this.chain.phase === "ready") this.host.notice("Note saved · Waiting for the turn to finish")
     return this.chain.phase === "ready" ? ready : "Stopped"
   }
 
@@ -409,7 +464,8 @@ export class Relay {
     this.accepted = true
     await this.commit("accepted")
     if (this.phase !== "monitoring") return "Stopped"
-    this.host.notice("Accepted. " + this.remaining + " automatic handoffs left.")
+    this.host.notice((this.chain.attempt?.mode === "manual" ? "Manual handoff" : "Handoff " + (this.chain.lineage.length - 1)) + " accepted · " + this.remaining +
+      " automatic handoffs left" + (!this.remaining ? " · /handoff extend or /handoff" : ""))
     return "Accepted"
   }
 }

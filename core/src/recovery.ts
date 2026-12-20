@@ -3,7 +3,7 @@ import { valid, type Cycle, type Reading, type Level } from "./monitor.ts"
 import { uuid } from "./storage.ts"
 
 const reasons = [
-  "unexpected-start", "new-input", "draft", "interrupted", "session-ended", "compaction",
+  "cancelled", "unexpected-start", "new-input", "draft", "interrupted", "session-ended", "compaction",
   "external-switch", "unbound-start", "start-error", "measurement-error", "unknown-activity",
   "edit-before-acceptance", "later-work", "tool-or-storage-error", "completion-error", "reminder-error",
   "transition-error", "start-timeout", "unexpected-turn", "reminder-dropped", "changed-preparation",
@@ -18,12 +18,20 @@ const stopReasons = new Set<string>(reasons)
 export type Entry = {
   ms: number, phase: Chain["phase"], action: string, owner: string, turn: string,
   edits: number, attempt: number, remaining: number, reading?: Reading,
-  bytes?: number, noteVersion?: number, level?: Level, mode?: "manual" | "automatic"
+  grant?: number, enabled?: boolean, bytes?: number, noteVersion?: number, level?: Level, mode?: "manual" | "automatic"
 }
 
 export type Snapshot = Chain & {
-  version: 2, chainId: string, cwd: string, createdAt: number, cycle: Cycle,
+  version: 2 | 3, chainId: string, cwd: string, createdAt: number, cycle: Cycle,
   calibrated: boolean, events: Entry[]
+}
+
+export function lastAction(events: readonly Entry[], end = events.length) {
+  for (let i = end - 1; i >= 0; i--) {
+    const action = events[i]!.action
+    if (action !== "on" && action !== "off" && action !== "extend") return action
+  }
+  throw Error("Missing initial event")
 }
 
 function requireValid(condition: unknown): asserts condition {
@@ -42,23 +50,37 @@ function checkReading(r?: Reading) {
 
 // Rebuild authority from ordered events. Never trust a stored counter,
 // phase or edited successor ID on its own.
-function replay(events: Entry[], id: string) {
-  let s = initial(id)
+function replay(events: Entry[], id: string, version: number) {
+  const first = events[0]!
+  if (version === 3 && first.enabled !== undefined) requireValid(typeof first.enabled === "boolean" &&
+    Number.isSafeInteger(first.remaining) && first.remaining > 0)
+  else requireValid(first.owner === id && first.enabled === undefined && first.remaining === 3)
+  let s = version === 3 ? initial(first.owner, first.enabled, first.remaining) : initial(id)
   for (const [i, e] of events.entries()) {
-    requireValid(keys(e, "ms phase action owner turn edits attempt remaining reading bytes noteVersion level mode") &&
+    requireValid(keys(e, "ms phase action owner turn edits attempt remaining reading bytes noteVersion level mode enabled grant") &&
       Number.isSafeInteger(e.ms) && e.ms >= 0 && Number.isSafeInteger(e.edits) && e.edits >= 0 &&
       typeof e.turn === "string" && e.turn.length <= 256 && typeof e.owner === "string" && uuid.test(e.owner) &&
       typeof e.action === "string" && /^[a-z-]{1,48}$/.test(e.action) &&
       (i === 0) === (e.action === "armed"))
+    requireValid((i === 0 || e.enabled === undefined) &&
+      (e.action === "extend" || e.grant === undefined) && s.phase !== "retired")
     checkReading(e.reading)
     const before = s
     switch (e.action) {
       case "armed": break
+      case "on": case "off": case "retire":
+        requireValid(version === 3)
+        s = transition(s, { type: e.action })
+        break
+      case "extend":
+        requireValid(version === 3 && e.grant)
+        s = transition(s, { type: "extend", grant: e.grant })
+        break
       case "baseline": case "fresh":
         requireValid(e.reading && s.turn && !s.answered)
         break
       case "permission-wait": requireValid(s.phase === "requested"); break
-      case "resumed": s = reopen(s, events[i - 1]!.action); break
+      case "resumed": s = reopen(s, lastAction(events, i)); break
       case "turn": case "started":
         s = transition(s, { type: "start", continuation: e.action === "started", turn: e.turn })
         break
@@ -116,7 +138,7 @@ function canonical(value: unknown) {
 function decode(text: string, id: string, cwd: string): Snapshot {
   const data = JSON.parse(text) as Snapshot
   requireValid(keys(data, "version chainId cwd createdAt calibrated cycle events owner lineage turn answered phase automatic remaining attempt") &&
-    data.version === 2 && data.chainId === id && data.cwd === cwd && uuid.test(id) &&
+    (data.version === 2 || data.version === 3) && data.chainId === id && data.cwd === cwd && uuid.test(id) &&
     typeof data.calibrated === "boolean" && Number.isSafeInteger(data.createdAt) &&
     Array.isArray(data.events) && data.events.length > 0)
   const c = data.cycle
@@ -125,7 +147,7 @@ function decode(text: string, id: string, cwd: string): Snapshot {
     [c.baseline, c.fresh, c.deferredAt].every(n => n === undefined || (Number.isSafeInteger(n) && n > 0)) &&
     [c.suspended, c.advisory, c.urgent, c.finishing, c.blocked].every(b => b === undefined || typeof b === "boolean"))
   checkReading(c.reading)
-  const chain = replay(data.events, id)
+  const chain = replay(data.events, id, data.version)
   for (const key of ["phase", "owner", "lineage", "turn", "attempt", "remaining", "answered", "automatic"] as const)
     requireValid(canonical(chain[key]) === canonical(data[key]))
   return data

@@ -54,6 +54,8 @@ reproduced. Report the most recent host version actually tested.
 
 The [Phase 3 results](phase3.md) separate live terminal and process
 failures from simulated write faults and local filesystem checks.
+The [Phase 4 results](phase4.md) cover terminal controls, manual handoff
+and the local measurements for each accepted transfer.
 
 | Inject | Expect |
 | --- | --- |
