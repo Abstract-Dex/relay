@@ -26,6 +26,11 @@ export function valid(r?: Reading): r is Reading {
     Number.isSafeInteger(r.window) && r.window >= r.tokens
 }
 
+// A compacted window can lose its live count without a compaction hook.
+export function matchesContext(reading: Reading | undefined, context?: { tokens?: number, window: number }) {
+  return valid(reading) && context?.tokens === reading.tokens && context.window === reading.window
+}
+
 export function measure(previous: Cycle, index: number, reading: Reading | undefined,
   successor: boolean, accepted: boolean, calibrated: boolean, active: boolean):
   { cycle: Cycle, level?: Level } {

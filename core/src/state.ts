@@ -5,7 +5,7 @@ type Mode = "automatic" | "manual"
 type Attempt = {
   id: number, predecessor: string, turn: string, mode: Mode, level: Level,
   clearing?: boolean, note?: { version: number, bytes: number }, successor?: string, charged?: boolean,
-  read?: boolean, inspected?: boolean, accepted?: boolean
+  timedOut?: boolean, read?: boolean, inspected?: boolean, accepted?: boolean
 }
 export type Chain = {
   owner: string, lineage: string[], turn: string, answered: boolean, phase: Phase,
@@ -22,7 +22,7 @@ type Event =
   | { type: "request", mode: Mode, level: Level }
   | { type: "saved", version: number, bytes: number }
   | { type: "replace", id: string }
-  | { type: "defer" | "finishing" | "blocked" | "answered" | "idle" | "read" | "inspect" | "accept" | "stop" }
+  | { type: "compact" | "timeout" | "defer" | "finishing" | "blocked" | "answered" | "idle" | "read" | "inspect" | "accept" | "stop" }
 
 // No host effects. A rejected or repeated event never authorizes a dispatch.
 export function transition(s: Chain, e: Event): Chain {
@@ -39,6 +39,14 @@ export function transition(s: Chain, e: Event): Chain {
   }
   if (s.phase === "recovery") return s
   switch (e.type) {
+    case "compact":
+      if (s.phase === "monitoring") return s
+      if (s.phase === "requested")
+        return a?.mode === "manual" ? s : { ...s, phase: "monitoring" }
+      return { ...s, phase: "recovery" }
+    case "timeout":
+      if (!receiving || a.timedOut) return s
+      return { ...s, attempt: { ...a, timedOut: true } }
     case "stop": return { ...s, phase: "recovery" }
     case "start":
       if (!e.turn || (s.turn && !s.answered) || e.turn === s.turn ||
@@ -77,7 +85,27 @@ export function transition(s: Chain, e: Event): Chain {
       return receiving && a.read && !a.inspected ? { ...s, attempt: { ...a, inspected: true } } : s
     case "accept":
       if (!receiving || !a.read || !a.inspected) return s
-      return { ...s, phase: "monitoring", attempt: { ...a, accepted: true } }
+      return { ...s, phase: "monitoring", attempt: { ...a, timedOut: false, accepted: true } }
     default: return s
   }
+}
+
+// Reopening never dispatches a prompt or a clear. An unacknowledged
+// successor can only receive verification tools in a new human-led turn.
+export function review(chain: Chain, action: string) {
+  const a = chain.attempt
+  if (a?.successor === chain.owner && !a.accepted) return "verify"
+  if (a?.clearing && !a.successor && action !== "no-replacement") return "uncertain"
+  return "monitor"
+}
+
+export function reopen(chain: Chain, action: string): Chain {
+  const choice = review(chain, action)
+  if (choice === "uncertain") throw Error("Uncertain replacement")
+  const a = chain.attempt
+  const attempt = choice === "verify" && a
+    ? { ...a, read: false, inspected: undefined, timedOut: false }
+    : a && !a.successor ? { ...a, clearing: false, note: undefined } : a
+  return { ...chain, attempt, turn: "", answered: false,
+    phase: choice === "verify" ? "continuing" : "monitoring" }
 }

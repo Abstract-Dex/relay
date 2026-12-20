@@ -5,11 +5,16 @@ conversation, in the same terminal. The agent chooses a safe place to stop.
 Relay saves a short handoff note, switches conversations and asks the next
 agent to verify the work before continuing.
 
+**Phase 3 passed the [live and simulated recovery checks](docs/phase3.md).**
+Three unattended CSV runs crossed three sessions each. After a crash or
+dropped prompt, the verified successor continued only after human review
+and a new prompt. No recovery repeated an edit or charged a handoff twice.
+
 **Phase 2 passed in the isolated CSV exercise.** The [core](core/README.md)
 ran the task across three sessions in one Claude Code 2.1.353 terminal.
 The [results and limits](docs/phase2.md) separate live observations from
 synthetic checks. The adapter is restricted to disposable fixtures.
-Recovery after restart and user commands remain future work.
+The planned user commands remain future work.
 
 The [Phase 1 report](docs/phase1.md) records the original feasibility
 test, three live failure cases and the lessons that shaped the core.

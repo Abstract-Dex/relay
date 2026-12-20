@@ -70,6 +70,24 @@ needs them. Never print the note body. Claude Code's
 [resume command](https://code.claude.com/docs/en/commands) can recover a
 retained conversation. Returning to it does not undo project edits.
 
+## Phase 3 compaction and review
+
+Claude Code 2.1.353 can run `/compact` without a visible
+`session.compact` hook. The adapter also watches that specific command
+and treats its completion as a measurement reset even if the command
+refused. It never reads the arguments or output. A nested manual hook
+shares that reset. Compaction after readiness stops the attempt.
+Before allowing an idle clear, the adapter requires the live context
+count and window to match the last main step. Missing or changed usage
+invalidates readiness even if the host delivered no compaction event.
+
+The [synthetic review procedure](../core/README.md#review-a-retained-synthetic-chain)
+only arms a future human turn. It does not retry an effect at startup.
+Reviewing a predecessor invalidates any draft before fresh preparation.
+A verified successor without acceptance must read and verify again in
+the next human turn. Ambiguous ownership or a clear without a known
+outcome blocks rearming. The user commands below remain planned.
+
 ## Accounting and retries
 
 1. Record intent under a unique attempt ID. Repeated requests for the same

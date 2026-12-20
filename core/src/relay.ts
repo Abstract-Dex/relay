@@ -1,6 +1,7 @@
-import { initial, transition, type Chain } from "./state.ts"
+import type { Entry, Snapshot, StopReason } from "./recovery.ts"
+import { initial, reopen, review, transition, type Chain } from "./state.ts"
 import { measure, thresholds, type Reading, type Cycle, type Level } from "./monitor.ts"
-import { render } from "./note.ts"
+import { decodeNote, render, NoteError } from "./note.ts"
 
 export const continuation = "Continue the existing task. Follow the handoff skill and current project instructions. Call handoff_read, verify the working state, then call handoff_accept before editing. If the note conflicts with the project or you cannot verify it, stop and explain the problem."
 
@@ -8,18 +9,15 @@ export interface Host {
   check(owner: string, idle: boolean): Promise<"ok" | "permission-wait" | "state-changed" |
     "remote" | "folder-changed" | "owner-changed" | "unexpected-activity">
   record(snapshot: string): Promise<void>
-  save(owner: string, text: string): Promise<number>
+  save(owner: string, text: string, draftVersion?: number): Promise<number>
+  after?(ms: number, callback: () => void): { cancel(): void }
+  directory?: string
   verify(owner: string, text: string): Promise<boolean>
-  clear(): Promise<string | undefined>
+  clear(owner: string): Promise<string | undefined>
   submit(text: string, wait: boolean): Promise<boolean>
   notice(message: string): void
 }
 
-type Entry = {
-  ms: number, phase: Chain["phase"], action: string, owner: string, turn: string,
-  edits: number, attempt: number, remaining: number, reading?: Reading,
-  bytes?: number, noteVersion?: number, level?: Level
-}
 const ready = "Ready. End this turn now with a brief status."
 const exhausted = "Recovery note saved. No allowance left. Keep this session and ask the user."
 const staying = "No handoff. Keep this session."
@@ -28,7 +26,13 @@ export class Relay {
   private chain: Chain
   private cycle: Cycle = { step: -1 }
   private accepted = false
-  private readonly start = Date.now()
+  private start = Date.now()
+  private timer?: { cancel(): void }
+  private timerId = 0
+  private draftVersion?: number
+  private compacting = false
+  private epoch = 0
+  private humanContinuation = false
   private readonly events: Entry[] = []
   private storage = Promise.resolve()
   private pending?: Level
@@ -36,7 +40,7 @@ export class Relay {
   private previous?: ReturnType<typeof render>
   private decision?: string
   private saving = false
-  private accepting = false
+  private acceptance?: Promise<string>
   private readingNote?: Promise<string>
   edits = 0
   quiet = false
@@ -46,8 +50,45 @@ export class Relay {
     this.chain = initial(owner)
   }
 
+  // Called only after an explicit local review. Never submit on restart.
+  static async resume(host: Host, saved: Snapshot, owner: string,
+    load: (id: string, note: { version: number, bytes: number }) => Promise<string>) {
+    if (saved.owner !== owner) throw Error("Superseded session")
+    const last = saved.events.at(-1)!
+    const run = new Relay(host, owner, saved.cwd, saved.calibrated)
+    const { lineage, turn, answered, phase, automatic, remaining, attempt } = saved
+    run.chain = reopen({ owner, lineage, turn, answered, phase, automatic, remaining, attempt }, last.action)
+    run.humanContinuation = review(saved, last.action) === "verify"
+    run.events.push(...saved.events)
+    run.start = saved.createdAt
+    run.edits = last.edits
+    run.cycle = { ...saved.cycle, reading: undefined, step: -1 }
+    const predecessor = lineage.at(-2)
+    if (predecessor) {
+      const received = saved.events.findLast(e => e.action === "saved" && e.owner === predecessor)
+      if (!received?.bytes || !received.noteVersion) throw Error("Missing note binding")
+      const text = await load(predecessor, { bytes: received.bytes, version: received.noteVersion })
+      run.previous = decodeNote(text)
+      run.accepted = !run.humanContinuation
+    }
+    const draft = saved.events.findLast(e => e.action === "saved" && e.owner === owner)
+    if (draft?.noteVersion && draft.bytes) {
+      await load(owner, { bytes: draft.bytes, version: draft.noteVersion })
+      run.draftVersion = draft.noteVersion
+      run.cycle = { step: -1 }
+    }
+    if (await run.check(owner, true) !== "ok") throw Error("Unsafe resume")
+    await run.commit("resumed")
+    return run
+  }
+
+  get expectsHumanContinuation() { return this.humanContinuation }
+  get measurementEpoch() { return this.epoch }
   get preparing() { return this.saving }
-  get awaitingVerification() { return this.phase === "awaiting" || this.accepting }
+  get awaitingVerification() {
+    return this.phase === "awaiting" || !!this.acceptance ||
+      (this.chain.attempt?.successor === this.owner && !this.accepted)
+  }
   get inspectionAttempt() {
     return this.phase === "awaiting" && this.chain.attempt?.read && !this.readingNote ? this.attempt : undefined
   }
@@ -65,7 +106,7 @@ export class Relay {
   status() {
     return JSON.stringify({ phase: this.phase, remaining: this.remaining,
       usage: this.reading ?? null, thresholds: this.limits, automatic: this.chain.automatic,
-      suspended: !!this.cycle.suspended, level: this.phase === "requested" ? this.chain.attempt?.level : undefined })
+      suspended: !!this.cycle.suspended || !!this.chain.attempt?.timedOut || this.phase === "recovery", level: this.phase === "requested" ? this.chain.attempt?.level : undefined })
   }
 
   private apply(event: Parameters<typeof transition>[1]) {
@@ -84,37 +125,101 @@ export class Relay {
     return result
   }
 
+  async flush() { await this.storage.catch(() => {}) }
+
   commit(action: string) {
     const a = this.chain.attempt
     this.events.push({ ms: Date.now() - this.start, phase: this.phase, action,
       owner: this.owner, turn: this.turn, attempt: this.attempt, remaining: this.remaining,
-      edits: this.edits, reading: this.reading, level: a?.level,
+      edits: this.edits, reading: this.reading, mode: a?.mode, level: a?.level,
       bytes: a?.note?.bytes, noteVersion: a?.note?.version })
-    const snapshot = JSON.stringify({ version: 1, chainId: this.chain.lineage[0], cwd: this.cwd,
-      createdAt: this.start, ...this.chain, cycle: this.cycle, events: this.events })
-    return this.enqueue(() => this.host.record(snapshot))
+    // Inspection is transient until acceptance. A restart must verify again.
+    const attempt = a && !a.accepted ? { ...a, inspected: undefined } : a
+    const snapshot = JSON.stringify({ version: 2, calibrated: this.calibrated, chainId: this.chain.lineage[0], cwd: this.cwd,
+      createdAt: this.start, ...this.chain, attempt, cycle: this.cycle, events: this.events })
+    return this.enqueue(() => this.host.record(snapshot)).catch(error => {
+      if (this.apply({ type: "stop" })) {
+        this.cancelTimer()
+        this.host.notice("Storage conflict or incomplete write. Inspect the private chain. No retry.")
+      }
+      throw error
+    })
   }
 
   check(owner: string, idle: boolean) {
     return this.enqueue(() => this.host.check(owner, idle))
   }
 
-  stop(reason: string) {
+  stop(reason: StopReason) {
     if (!this.apply({ type: "stop" })) return
-    this.host.notice("Stopped (" + reason + "). Inspect this session and the private chain. No retry.")
+    this.cancelTimer()
+    const a = this.chain.attempt
+    const location = a?.note && this.host.directory
+      ? " Predecessor " + a.predecessor + ". Note " + this.host.directory + "/notes/" + a.predecessor + ".md." : ""
+    const started = a?.successor && this.turn && !this.answered ? " A successor turn began and may still be running." : ""
+    this.host.notice("Automation stopped (" + reason + "). Inspect before resuming." + started + location)
     void this.commit(reason).catch(() => {})
   }
 
+  private cancelTimer() {
+    this.timerId++
+    this.timer?.cancel()
+    this.timer = undefined
+  }
+
+  private watchAcceptance() {
+    this.cancelTimer()
+    const id = this.timerId
+    this.timer = this.host.after?.(5 * 60 * 1000, () => {
+      if (this.timerId !== id) return
+      if (this.phase === "continuing") return this.stop("start-timeout")
+      if (this.apply({ type: "timeout" })) {
+        this.host.notice("No acknowledgment after five minutes. Automation paused. Verify in this turn or inspect the session.")
+        void this.commit("ack-timeout").catch(() => {})
+      }
+    })
+  }
+
+  beginCompaction() {
+    if (this.compacting || this.saving || this.acceptance ||
+        !["monitoring", "requested"].includes(this.phase)) return this.stop("compaction")
+    this.compacting = true
+    this.epoch++
+  }
+
+  async endCompaction(changed: boolean) {
+    if (!this.compacting) return
+    this.compacting = false
+    this.epoch++
+    if (!changed || this.phase === "recovery") return
+    if (this.saving || !["monitoring", "requested"].includes(this.phase)) return this.stop("compaction")
+    this.apply({ type: "compact" })
+    this.pending = undefined
+    this.decision = undefined
+    this.cycle = { step: this.cycle.step }
+    await this.commit("compacted")
+  }
+
   async startTurn(turn: string, continuation: boolean) {
+    if (this.humanContinuation && continuation) return this.stop("unexpected-turn")
+    continuation = continuation || this.humanContinuation
+    this.humanContinuation = false
     if (!this.apply({ type: "start", turn, continuation })) return this.stop("unexpected-turn")
     this.cycle = { ...this.cycle, step: -1, finishing: false, blocked: false }
     this.quiet = false
     this.decision = undefined
-    if (continuation) await this.commit("started")
+    await this.commit(continuation ? "started" : "turn")
+    if (continuation && this.phase === "awaiting" && !this.timer) this.watchAcceptance()
   }
 
-  async sample(turn: string, index: number, reading: Reading | undefined, active: boolean) {
+  async sample(turn: string, index: number, reading: Reading | undefined, active: boolean, epoch = this.epoch) {
+    // A streamed step can overlap verification. Do not count its input as
+    // growth, or publish a successor request before acceptance is durable.
+    if (this.acceptance) await this.acceptance
+    if (this.compacting || epoch !== this.epoch) return
     if (!turn || turn !== this.turn || this.answered || this.phase === "recovery") return
+    // Only copy the three approved usage fields, even if an adapter supplies more.
+    if (reading) reading = { tokens: reading.tokens, window: reading.window, model: reading.model }
     const previous = this.cycle
     const { cycle, level } = measure(previous, index, reading, this.chain.lineage.length > 1,
       this.accepted, this.calibrated, active)
@@ -135,9 +240,9 @@ export class Relay {
   }
 
   async busy(first = false): Promise<void> {
-    if (!this.pending || this.phase !== "requested" || !this.reading) return
+    if (this.compacting || !this.pending || this.phase !== "requested" || !this.reading) return
     const check = await this.check(this.owner, false)
-    if (!this.pending || this.phase !== "requested" || !this.reading) return
+    if (this.compacting || !this.pending || this.phase !== "requested" || !this.reading) return
     if (check === "permission-wait") {
       if (first) {
         await this.commit("permission-wait")
@@ -164,7 +269,7 @@ export class Relay {
   }
 
   async prepare(decision: unknown, input: unknown): Promise<string> {
-    if (this.answered || this.phase === "recovery") return "Stopped"
+    if (this.compacting || this.answered || this.phase === "recovery") return "Stopped"
     if (this.prepared && this.decision === "ready") {
       try {
         if (decision === "ready" && render(input, this.previous?.note).text === this.prepared.text) {
@@ -195,7 +300,7 @@ export class Relay {
     }
     let prepared
     try { prepared = render(input, this.previous?.note) }
-    catch (error) { return error instanceof Error ? error.message : "Invalid note" }
+    catch (error) { return error instanceof NoteError ? error.message : "Invalid note" }
     this.saving = true
     try {
       return await this.publish(prepared)
@@ -209,7 +314,9 @@ export class Relay {
 
   private async publish(prepared: ReturnType<typeof render>) {
     const owner = this.owner
-    const version = await this.host.save(owner, prepared.text)
+    if (await this.check(owner, false) !== "ok" || this.phase !== "requested") throw Error("Stale owner")
+    const version = await this.host.save(owner, prepared.text, this.draftVersion)
+    this.draftVersion = undefined
     if (!await this.host.verify(owner, prepared.text) || await this.check(owner, false) !== "ok" ||
         !this.apply({ type: "saved", version, bytes: prepared.bytes })) throw Error("Unverified save")
     this.prepared = prepared
@@ -225,7 +332,7 @@ export class Relay {
     if (this.phase === "ready" && !this.quiet) return this.stop("unconfirmed-stop")
     if (!this.apply({ type: "answered" })) return this.stop("incomplete")
     this.pending = undefined
-    if (this.phase !== "ready") await this.commit("finished")
+    await this.commit(this.phase === "ready" ? "answered" : "finished")
   }
 
   async idle() {
@@ -234,8 +341,11 @@ export class Relay {
     await this.commit("clear-intent")
     if (!await this.host.verify(old, this.prepared.text) || await this.check(old, true) !== "ok" ||
         this.phase !== "clearing") return this.stop("unsafe-clear")
-    const id = await this.host.clear()
-    if (!id || !this.apply({ type: "replace", id })) return this.stop("no-replacement")
+    let id
+    try { id = await this.host.clear(old) }
+    catch { return this.stop("clear-unknown") }
+    if (!id || id === old) return this.stop("no-replacement")
+    if (!this.apply({ type: "replace", id })) return this.stop("clear-unknown")
     this.previous = this.prepared
     this.prepared = undefined
     this.readingNote = undefined
@@ -247,7 +357,12 @@ export class Relay {
     }
     await this.commit("replaced-submit-intent")
     if (await this.check(id, true) !== "ok" || this.chain.phase !== "continuing") return this.stop("unsafe-submit")
-    if (!await this.host.submit(continuation, true) && this.chain.phase === "continuing") this.stop("prompt-dropped")
+    this.watchAcceptance()
+    try {
+      if (!await this.host.submit(continuation, true) && this.chain.phase === "continuing") this.stop("prompt-dropped")
+    } catch {
+      if (this.chain.phase === "continuing") this.stop("submission-unknown")
+    }
   }
 
   async retrieve(): Promise<string> {
@@ -259,9 +374,15 @@ export class Relay {
   }
 
   private async readNote(predecessor: string, text: string) {
-    if (!await this.host.verify(predecessor, text)) throw Error("Changed note")
+    if (!await this.host.verify(predecessor, text)) {
+      this.stop("note-changed")
+      return "Stopped"
+    }
     if (this.apply({ type: "read" })) await this.commit("read")
-    if (await this.check(this.owner, false) !== "ok" || this.phase !== "awaiting") return "Stopped"
+    if (await this.check(this.owner, false) !== "ok" || this.phase !== "awaiting") {
+      this.stop("unbound-read")
+      return "Stopped"
+    }
     return text
   }
 
@@ -269,17 +390,24 @@ export class Relay {
     if (attempt !== undefined && attempt === this.inspectionAttempt) this.apply({ type: "inspect" })
   }
 
-  async accept() {
-    if (this.accepted && this.phase === "monitoring") {
-      await this.storage
-      return this.phase === "monitoring" ? "Accepted" : "Stopped"
+  async accept(): Promise<string> {
+    if (this.acceptance) return this.acceptance
+    if (this.accepted && this.phase === "monitoring") return "Accepted"
+    const a = this.chain.attempt
+    if (this.phase !== "awaiting" || !a?.inspected || !this.previous) return "Read and verify the note first"
+    this.acceptance = this.confirm(a.predecessor, this.previous.text)
+    try { return await this.acceptance } finally { this.acceptance = undefined }
+  }
+
+  private async confirm(predecessor: string, text: string) {
+    if (!await this.host.verify(predecessor, text) || await this.check(this.owner, false) !== "ok" ||
+        !this.apply({ type: "accept" })) {
+      this.stop("unverified-acceptance")
+      return "Stopped"
     }
-    if (!this.apply({ type: "accept" })) return "Read and verify the note first"
-    // Set before awaiting the write. A simultaneous step establishes the
-    // post-verification baseline, never a second request.
-    this.accepted = this.accepting = true
+    this.cancelTimer()
+    this.accepted = true
     await this.commit("accepted")
-    this.accepting = false
     if (this.phase !== "monitoring") return "Stopped"
     this.host.notice("Accepted. " + this.remaining + " automatic handoffs left.")
     return "Accepted"

@@ -1,10 +1,11 @@
 # Relay core
 
-Phase 2 is for isolated evaluations. A successful preparation can replace
+Phase 3 is for isolated evaluations. A successful preparation can replace
 the active conversation and initiate billable turns. The terminal adapter
-only arms in a fresh private [CSV fixture](../fixtures/csv/CLAUDE.md)
+only arms in a private [CSV fixture](../fixtures/csv/CLAUDE.md)
 with an explicitly supplied initial session ID. Keep it out of real
-projects. No script, service, build step or runtime npm package is needed.
+projects. The Mod uses only native APIs. The fixture setup uses Node for a separate
+[storage check](../fixtures/check-storage.mjs).
 
 ## Components
 
@@ -13,14 +14,18 @@ projects. No script, service, build step or runtime npm package is needed.
   unchanged state authorizes no effect. Attempts are numbered within
   a chain. A verified switch updates lineage and allowance together.
 - [relay.ts](src/relay.ts) orders state writes, permission waits, readiness,
-  idle checks, replacement and delivery. No timeout or automatic retry.
+  idle checks, replacement, delivery and the five-minute acknowledgment
+  warning. Recovery never resends a prompt.
 - [note.ts](src/note.ts) validates sections and measures the entire
   consolidated Markdown in UTF-8. The [skill](skills/handoff/SKILL.md)
   guides the agent's judgment. Corrections identify what they supersede.
   Earlier wording remains visible. The Mod cannot infer changes to intent.
 - [storage.ts](src/storage.ts) requires pre-created private directories,
   exclusive creation, conditional updates and exact versioned readback.
-  The initial session ID is the chain ID. Existing state blocks startup.
+  The initial session ID is the chain ID. The previous snapshot is kept
+  separately so a failed update cannot silently reset the chain.
+- [recovery.ts](src/recovery.ts) checks both records and replays their
+  metadata through the transition rules before allowing human review.
 - [register.ts](src/register.ts) binds the main turn to native hooks and
   serves four permission-checked tools. The fixture permits only known
   foreground activity. The Mod never sets permissions.
@@ -43,6 +48,7 @@ claude plugin test core
 (
   set -eu
   umask 077
+  repo=$PWD
   root=$(mktemp -d /private/tmp/relay-phase1.XXXXXXXX)
   mkdir "$root/fixture" "$root/data" "$root/relay" "$root/relay/.claude-plugin"
   cp fixtures/csv/* "$root/fixture/"
@@ -53,10 +59,13 @@ claude plugin test core
   git add .
   echo 'Local user edit. Keep this line.' >> README.md
   node --test
-  export RELAY_CHAIN_ID=$(uuidgen | tr '[:upper:]' '[:lower:]')
-  export CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1
+  RELAY_CHAIN_ID=$(uuidgen | tr '[:upper:]' '[:lower:]')
+  export RELAY_CHAIN_ID RELAY_REVIEW=0 CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1
   export RELAY_CSV_CALIBRATION=1
-  mkdir -p "$root/data/chains/$RELAY_CHAIN_ID/notes"
+  chain="$root/data/chains/$RELAY_CHAIN_ID"
+  mkdir -p "$chain/notes"
+  node "$repo/fixtures/check-storage.mjs" "$chain"
+  export RELAY_PRIVATE_CHAIN="$RELAY_CHAIN_ID"
   claude --permission-mode manual --strict-mcp-config \
     --tools Read Edit Bash Skill ToolSearch \
     --session-id "$RELAY_CHAIN_ID" --plugin-dir "$root/relay" \
@@ -82,6 +91,37 @@ The trial uses a private substitute for the planned
 Omit `RELAY_CSV_CALIBRATION` to exercise the normal thresholds. The small
 fixture will then usually finish without a handoff.
 
+## Review a retained synthetic chain
+
+Stop other writers first. Inspect the private metadata and the intended
+session. Keep the original chain ID, fixture folder, data directory and
+plugin copy. In the example above, repeat only the launch setup with
+`umask 077`, the original paths and ID, background tasks disabled, and
+`RELAY_REVIEW=1`. Re-run the storage check before exporting
+`RELAY_PRIVATE_CHAIN`. Use `--resume` with the current owner ID in place
+of `--session-id`. For this review launch only, use
+`--tools Read Edit Bash Skill ToolSearch AskUserQuestion`. Claude Code
+2.1.353 needs that last tool to display the native review question.
+Leave `--allowedTools` unchanged. Dismissing the question or omitting
+the tool leaves Relay paused. Never initialize the repository or edit
+the README again during recovery.
+
+Existing records stay paused without explicit review. Choose **Stay
+paused** if another writer might still be active or any work is uncertain.
+For a verified owner, the review dialog offers one of these alternatives.
+
+- **Monitor my next prompt** invalidates any unused preparation. Further
+  automation needs a fresh decision and a new readiness signal.
+- **Verify on my next prompt** keeps an unacknowledged successor in place.
+  Inspect any work that may already have started. Ask the agent to read,
+  verify and accept the handoff before continuing. The Mod sends nothing.
+
+If the current ID cannot be verified, a clear is unresolved, or a record
+is invalid, inspect the retained evidence manually. Never promote a backup
+or recreate missing state. The local ID and note location are for recovery
+only. Keep them out of prompts. The host must retain the session for resume
+to work. Closing a session does not undo project changes.
+
 ## Offline checks
 
 Run `claude plugin validate core --strict` and `claude plugin test core`
@@ -91,4 +131,5 @@ from the temporary plugin into `core/.claude-plugin/types/claude-code/`
 and run `tsc -p core`. Generated types are ignored. Keep connected tool
 schemas, notes, session IDs and local state out of the repository.
 
-See the [Phase 2 results](../docs/phase2.md) for measured behavior and limits.
+See the [Phase 3 results](../docs/phase3.md) for tested recovery behavior
+and host limitations.

@@ -44,6 +44,10 @@ Deleting a local note does not erase Claude Code's history.
   clients, telemetry, terminal launchers or hidden background agents.
   The main agent continues authorized project work using ordinary tools.
 
+The [Phase 3 checks](phase3.md) cover synthetic privacy markers,
+conditional writes and human review. The operator verifies file modes
+outside the Mod before launching a fixture. No cleanup path exists yet.
+
 ## Release checks
 
 Use synthetic markers in unrelated prompt text, tool results, account-like

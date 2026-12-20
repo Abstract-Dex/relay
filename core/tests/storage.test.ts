@@ -1,29 +1,9 @@
+import { disk } from "./disk.ts"
 import { expect, test } from "claude-code/testing"
 import { storage } from "../src/storage.ts"
 
 const id = "aaaa0000-0000-4000-8000-000000000000"
 const root = "/private/synthetic"
-
-function disk() {
-  const files = new Map<string, { text: string, version: number }>()
-  const flags = { link: false, partial: false, alias: false }
-  const fs = {
-    async stat(path: string) {
-      const file = files.get(path)
-      return { realPath: flags.alias ? root : path, isLink: flags.link,
-        kind: file ? "file" : "dir", version: file?.version,
-        size: new TextEncoder().encode(file?.text ?? "").length }
-    },
-    async read(path: string) { return files.get(path)?.text ?? "" },
-    async write(path: string, text: string, { ifVersion }: { ifVersion: number }) {
-      const version = files.get(path)?.version ?? 0
-      if (version !== ifVersion) return { isSet: false, version }
-      files.set(path, { text: flags.partial ? "" : text, version: version + 1 })
-      return { isSet: true, version: version + 1 }
-    },
-  }
-  return { fs, files, flags }
-}
 
 test("one fresh claim, conditional updates and immutable versioned notes", async () => {
   const { files, fs } = disk()

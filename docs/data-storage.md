@@ -9,6 +9,7 @@ of the plugin's display name.
   chains/
     <chain-id>/
       state.json
+      previous.json
       notes/
         <originating-session-id>.md
 ```
@@ -22,6 +23,20 @@ A newly disabled session may need a preference before it has a chain.
 Keep this setting scoped to its session ID until the first chain is allocated,
 then inherit it in that chain. Project and global defaults belong to the
 plugin's configuration.
+
+## Synthetic core checkpoints
+
+The [Phase 3 core](phase3.md) uses schema 2. The first record is created
+exclusively. Each subsequent update conditionally writes the last verified
+record to `previous.json`, then commits the new head to `state.json`.
+Both files have a 1 MiB limit. A mismatch, incomplete pair or unsupported
+version suspends automation. Phase 2 records are retained for manual
+inspection and are never migrated or overwritten at startup. The earlier
+file is evidence only. See [ADR 0009](adr/0009-recovery-checkpoints.md).
+
+The core uses a private substitute root and a separate operator-side
+mode check before launch. The confirmation variable names the chain.
+It does not prove that the files remain private after the check.
 
 ## Operational metadata
 

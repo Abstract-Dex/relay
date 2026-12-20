@@ -1,12 +1,27 @@
 import { expect, mock, test, type Engine } from "claude-code/testing"
 import type { On, SessionState } from "claude-code"
+import { initial } from "../src/state.ts"
 
-async function simulation($: Engine, on: On) {
+async function simulation($: Engine, on: On, review?: string) {
   const cwd = "/private/tmp/relay-phase1.abcdefgh/fixture"
   const owner = "aaaaaaaa-0000-4000-8000-000000000000"
   const files = new Map<string, { text: string, version: number }>()
   let state = ""
-  let status: SessionState = { status: "busy" }
+  const notices: string[] = []
+  let status: SessionState = { status: review ? "idle" : "busy" }
+  let questions = 0
+  if (review) {
+    state = JSON.stringify({ ...initial(owner), version: 2, chainId: owner, cwd,
+      createdAt: 1, calibrated: true, cycle: { step: -1 },
+      events: [{ ms: 0, phase: "monitoring", action: "armed", owner, turn: "", edits: 0, attempt: 0, remaining: 3 }] })
+    files.set("/private/tmp/relay-phase1.abcdefgh/data/chains/" + owner + "/state.json", { text: state, version: 1 })
+    on("agent.list", () => ({ value: [] }))
+    on("agent.limits", () => ({ value: { concurrent: 1, depth: 1, isBackgroundEnabled: false } }))
+    on("tool.call", { tool: "AskUserQuestion" }, () => {
+      questions++
+      return { result: { answers: { "After checking the session and stopping other writers, resume Relay on your next prompt?": review } } }
+    })
+  }
 
   on("session.start", () => ({ cwd }))
   on("tool.register", (_, e) => ({ value: { tool: "mcp__relay__" + e.name } }))
@@ -14,12 +29,13 @@ async function simulation($: Engine, on: On) {
   on("turn.complete", () => ({ text: "" }))
   on("session.state", (_, e) => ({ status: e.status }))
   on("session.stop", (_, e) => ({ isTurnRunning: e.isTurnRunning }))
-  on("ui.toast", () => ({ value: undefined }))
-  mock.env(on, { RELAY_CHAIN_ID: owner, RELAY_CSV_CALIBRATION: "1" })
+  on("ui.toast", (_, e) => { notices.push(JSON.stringify(e)); return { value: undefined } })
+  mock.env(on, { RELAY_CHAIN_ID: owner, RELAY_PRIVATE_CHAIN: owner, RELAY_CSV_CALIBRATION: "1", RELAY_REVIEW: review ? "1" : "0" })
   on("session.id", () => ({ value: owner }))
   on("session.cwd", () => ({ value: cwd }))
-  on("session.info", () => ({ value: { transcriptPath: "", state: status } }))
+  on("session.info", () => ({ value: { transcriptPath: "FOREIGN_ACCOUNT", state: status } }))
   on("session.usage", () => ({ value: { startedAt: 0, context: { window: 200000 }, rateLimits: [] } }))
+  on("fs.list", () => ({ value: review ? [{ name: "state.json", kind: "file", size: state.length, mtimeMs: 1, isLink: false }] : [] }))
   on("fs.stat", (_, e) => {
     const file = files.get(e.path)
     return { value: { realPath: e.path, isLink: false, kind: file ? "file" : "dir",
@@ -31,7 +47,7 @@ async function simulation($: Engine, on: On) {
     if (version !== e.ifVersion)
       return { value: { isSet: false, version } }
     files.set(e.path, { text: e.text, version: version + 1 })
-    state = e.text
+    if (e.path.endsWith("/state.json")) state = e.text
     return { value: { isSet: true, version: version + 1 } }
   })
   on("turn.step", async function* (_, e) {
@@ -42,14 +58,16 @@ async function simulation($: Engine, on: On) {
   on("prompt.submit", (_, e) => ({ text: e.text, origin: e.origin }))
   await $.session.start({ cwd, surface: "terminal", isInteractive: true })
   expect(state).toContain("armed")
-  await $.prompt.submit({ text: "UNRELATED_MARKER", wait: false, origin: { kind: "composer" } })
+  if (!review) await $.prompt.submit({ text: "UNRELATED_MARKER", wait: false, origin: { kind: "composer" } })
   let turnId = ""
   async function step(index: number, agentId?: string) {
     const stream = $.turn.step({ turnId, agentId, index, model: "synthetic", messageCount: 1 })
     for await (const _ of stream) { /* drain */ }
   }
   return {
+    questions,
     snapshot: () => state,
+    output: () => notices.join(" ") + [...files.values()].map(f => f.text).join(" "),
     async setStatus(next: SessionState) {
       status = next
       await $.session.state(next)
@@ -113,7 +131,7 @@ test("a permission dialog at the crossing defers the advisory until the same tur
   await sim.start("A")
   await sim.setStatus({ status: "waiting", waitingFor: "permission prompt" })
   await sim.step(1)
-  expect(sim.events().map(e => e.action)).toEqual(["armed", "baseline", "request", "permission-wait"])
+  expect(sim.events().map(e => e.action)).toEqual(["armed", "turn", "baseline", "request", "permission-wait"])
   await sim.setStatus({ status: "busy" })
   await sim.step(2)
   // Delivery still fails closed because the kit has no real active turn.
@@ -124,13 +142,13 @@ test("native hooks ignore subagents, reject a stale reminder and stop", async ($
   const sim = await simulation($, on)
   await sim.start("A")
   await sim.step(1, "subagent")
-  expect(sim.events().map(e => e.action)).toEqual(["armed", "baseline"])
+  expect(sim.events().map(e => e.action)).toEqual(["armed", "turn", "baseline"])
   expect((await sim.tool("status", {}, "subagent")).deny).toBeDefined()
   expect((await sim.tool("status")).result).toContain("2000")
   await sim.step(1)
   // The test kit has no running terminal turn to stamp on the queued reminder.
   await sim.step(1)
-  expect(sim.events().map(e => e.action)).toEqual(["armed", "baseline", "request", "reminder-dropped"])
+  expect(sim.events().map(e => e.action)).toEqual(["armed", "turn", "baseline", "request", "reminder-dropped"])
 })
 
 test("denied prepare never reaches readiness", async ($, on) => {
@@ -152,3 +170,67 @@ test("the host asking about a Relay tool cannot produce an acknowledgment", asyn
   expect(result.deny ?? result.text).toContain("denied")
   expect(sim.events().at(-1)?.action).toBe("baseline")
 })
+
+test("main compaction alone expires usage and no unrelated marker reaches storage or notices", async ($, on) => {
+  on("session.compact", () => ({ messages: [{toolUses: [], role: "user", text: "FOREIGN_SUMMARY"}] }))
+  on("tool.call", { tool: "Read" }, () => ({ result: "FOREIGN_RESULT" }))
+  const sim = await simulation($, on)
+  await sim.start("A")
+  await $.tool.call({ tool: "Read", file_path: "FOREIGN_PATH" })
+  const input = { messages: [{toolUses: [], role: "user" as const, text: "FOREIGN_BODY"}], instructions: "FOREIGN_INSTRUCTION" }
+  await $.session.compact({ ...input, trigger: "precompute" })
+  await $.session.compact({ ...input, trigger: "auto", agentId: "FOREIGN_AGENT" })
+  expect((await sim.tool("status")).result).toContain("2000")
+  await $.session.compact({ ...input, trigger: "auto" })
+  expect((await sim.tool("status")).result).toContain('"usage":null')
+  expect(sim.events().at(-1)?.action).toBe("compacted")
+  await sim.step(1)
+  expect(sim.events().at(-1)?.action).toBe("baseline")
+  expect(sim.output()).not.toContain("FOREIGN_")
+  expect(sim.output()).not.toContain("UNRELATED_MARKER")
+})
+
+for (const nested of [false, true]) {
+  test("manual compact expires the request once, nested hook " + nested, async ($, on) => {
+    const messages = [{ role: "user" as const, text: "FOREIGN_BODY", toolUses: [] }]
+    on("session.compact", () => ({ messages }))
+    on("command.run", async () => {
+      if (nested) await $.session.compact({ trigger: "manual", messages })
+      return { text: "FOREIGN_RESULT" }
+    })
+    const sim = await simulation($, on)
+    await sim.start("A")
+    await sim.setStatus({ status: "waiting", waitingFor: "permission prompt" })
+    await sim.step(1)
+    expect(sim.events().at(-1)?.action).toBe("permission-wait")
+    await $.command.run({ command: "compact", args: "FOREIGN_INSTRUCTIONS",
+      origin: { kind: "composer" }, presentation: { isFullscreen: false, columns: 80 } })
+    await sim.setStatus({ status: "busy" })
+    expect(sim.events().map(e => e.action)).toEqual(["armed", "turn", "baseline", "request", "permission-wait", "compacted"])
+    expect(sim.events().at(-1)).toMatchObject({ phase: "monitoring", remaining: 3 })
+    await sim.step(2)
+    expect(sim.events().at(-1)?.action).toBe("baseline")
+    expect(sim.output()).not.toContain("FOREIGN_")
+  })
+}
+
+test("missing private storage confirmation leaves the plugin inert", async ($, on) => {
+  const owner = "aaaaaaaa-0000-4000-8000-000000000000"
+  const cwd = "/private/tmp/relay-phase1.abcdefgh/fixture"
+  let notices = 0
+  mock.env(on, { RELAY_CHAIN_ID: owner })
+  on("session.id", () => ({ value: owner }))
+  on("session.start", () => ({ cwd }))
+  on("ui.toast", () => { notices++; return { value: undefined } })
+  await $.session.start({ cwd, surface: "terminal", isInteractive: true })
+  expect(notices).toBe(1)
+})
+
+for (const answer of ["Stay paused", "Other text", "Monitor my next prompt"]) {
+  test("review on restart needs the exact human choice — " + answer, async ($, on) => {
+    const sim = await simulation($, on, answer)
+    expect(sim.questions).toBe(1)
+    expect(sim.events().map(e => e.action)).toEqual(answer === "Monitor my next prompt"
+      ? ["armed", "resumed"] : ["armed"])
+  })
+}

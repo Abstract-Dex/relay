@@ -52,6 +52,9 @@ reproduced. Report the most recent host version actually tested.
 
 ### Failure cases
 
+The [Phase 3 results](phase3.md) separate live terminal and process
+failures from simulated write faults and local filesystem checks.
+
 | Inject | Expect |
 | --- | --- |
 | One token below, exactly at and above each warning boundary | Correct inclusive comparison and at most one reminder per level |

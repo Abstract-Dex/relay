@@ -1,6 +1,6 @@
 # Working on Relay
 
-Relay is an independent Claude Code Mod and skill. Phase 2 is complete.
+Relay is an independent Claude Code Mod and skill. Phase 3 is complete.
 The [core](core/README.md) is limited to synthetic evaluations. Wait for
 explicit authorization before starting another milestone or distributing
 the plugin.

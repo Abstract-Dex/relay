@@ -1,9 +1,20 @@
 import { expect, test } from "claude-code/testing"
-import { measure, thresholds, type Cycle } from "../src/monitor.ts"
+import { matchesContext, measure, thresholds, type Cycle } from "../src/monitor.ts"
 import { Relay, type Host } from "../src/relay.ts"
 
 const reading = (tokens: number, window = 200000) => ({ tokens, window, model: "test" })
 const start: Cycle = { step: 0, baseline: 1000 }
+
+test("the idle window must still match the last main step before a clear", () => {
+  const step = reading(25000)
+  expect(matchesContext(step, step)).toBe(true)
+  expect(matchesContext(step, undefined)).toBe(false)
+  expect(matchesContext(step, { window: step.window })).toBe(false)
+  expect(matchesContext(undefined, step)).toBe(false)
+  expect(matchesContext(step, reading(24999))).toBe(false)
+  expect(matchesContext(step, reading(25000, 1000000))).toBe(false)
+})
+
 function step(c: Cycle, tokens: number, window?: number) {
   return measure(c, c.step + 1, reading(tokens, window), false, false, false, true)
 }
