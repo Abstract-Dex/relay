@@ -1,6 +1,6 @@
 # User controls
 
-Phase 4 runs only in [private CSV fixtures](../core/README.md). Automatic
+Relay runs only in [private synthetic fixtures](../core/README.md). Automatic
 handoffs are enabled by default. Relay can replace the active conversation
 and start billable work without further confirmation. It stores local notes
 and metadata. Normal tool approvals and organization policy still apply.

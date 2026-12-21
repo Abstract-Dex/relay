@@ -1,9 +1,11 @@
 # Relay core
 
-Phase 4 is for isolated evaluations on Claude Code 2.1.353. A successful preparation can replace
+Relay is for isolated evaluations on Claude Code 2.1.353. A successful preparation can replace
 the active conversation and initiate billable turns. The terminal adapter
-only arms in a private [CSV fixture](../fixtures/csv/CLAUDE.md)
-with an explicitly supplied initial session ID. Keep it out of real
+only arms in private synthetic projects with an explicitly supplied
+initial session ID. The [CSV fixture](../fixtures/csv/CLAUDE.md) tests
+the lifecycle. The [Phase 5 comparison](../fixtures/comparison/README.md)
+uses four different tasks and ordinary thresholds. Keep it out of real
 projects. The Mod uses only native APIs. The fixture setup uses Node for a separate
 [storage check](../fixtures/check-storage.mjs).
 

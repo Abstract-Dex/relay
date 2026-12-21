@@ -5,6 +5,12 @@ conversation, in the same terminal. The agent chooses a safe place to stop.
 Relay saves a short handoff note, switches conversations and asks the next
 agent to verify the work before continuing.
 
+**Phase 5 compared Relay with two native compaction settings.** All three
+conditions passed 8 of 8 synthetic trials. Relay requested two handoffs.
+Both agents were finishing and stayed in place. The benefit of switching
+sessions remains unproven. See the [results and limits](docs/phase5.md)
+and [reproduction guide](fixtures/comparison/README.md).
+
 **Phase 4 added [terminal controls](docs/controls.md) for isolated CSV trials.**
 On Claude Code 2.1.353 the [live checks](docs/phase4.md) covered automatic
 and manual transfers, recovery, allowance changes and confirmed cleanup.
@@ -22,7 +28,7 @@ synthetic checks. The adapter is restricted to disposable fixtures.
 
 The [Phase 1 report](docs/phase1.md) records the original feasibility
 test, three live failure cases and the lessons that shaped the core.
-The [CSV fixture](fixtures/csv/CLAUDE.md) is shared by the evaluations.
+The [CSV fixture](fixtures/csv/CLAUDE.md) was used for the lifecycle trials.
 There is no release or evidence of a quality advantage over compaction.
 See the [plan](docs/PLAN.md) and [evaluation](docs/evaluation.md).
 
