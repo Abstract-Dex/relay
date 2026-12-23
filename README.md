@@ -5,6 +5,12 @@ conversation, in the same terminal. The agent chooses a safe place to stop.
 Relay saves a short handoff note, switches conversations and asks the next
 agent to verify the work before continuing.
 
+**Phase 6 is a local distribution rehearsal.** The [candidate](docs/phase6.md)
+is limited to private synthetic projects on Claude Code 2.1.353 or 2.1.357.
+Both builds passed the three-session exercise on macOS using the installed
+cache. **Linux support is experimental.** Live verification on Linux is
+deferred. The marketplace is unpublished.
+
 **Phase 5 compared Relay with two native compaction settings.** All three
 conditions passed 8 of 8 synthetic trials. Relay requested two handoffs.
 Both agents were finishing and stayed in place. The benefit of switching
@@ -75,8 +81,8 @@ The [user controls](docs/controls.md) include `/handoff` for a manual
 handoff, `/handoff off` to disable automation and `/handoff cancel` to stop a
 pending transition. Use the command name shown by Relay in the fixture.
 
-Relay targets interactive Claude Code terminals on macOS and Linux. It uses
-a TypeScript Mod and a skill. No cctop installation, status line changes,
+Relay uses a TypeScript Mod and a skill in an interactive Claude Code
+terminal. No cctop installation, status line changes,
 separate server or terminal launcher are required by the design.
 
 ## Privacy
@@ -99,6 +105,7 @@ before running the exercise.
 | Follow one handoff and see a sample note | [Handoff protocol](docs/handoff-protocol.md) |
 | Check cancellation, retries and recovery | [State machine](docs/state-machine.md) |
 | Understand chain ownership and durable records | [Data storage](docs/data-storage.md) |
+| Review the candidate, compatibility and removal checks | [Distribution rehearsal](docs/phase6.md) |
 | Review commands, settings and notices | [User controls](docs/controls.md) |
 | Review the design rationale | [Decision records](docs/adr/README.md) |
 | Test the product hypothesis | [Evaluation](docs/evaluation.md) |

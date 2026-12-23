@@ -6,8 +6,12 @@ Phase 3 passed the [live and simulated recovery checks](phase3.md).
 Phase 4 passed the [interface checks](phase4.md) in private fixtures.
 Phase 5 completed the [24-run comparison](phase5.md). All three arms
 passed their tasks. No transfer occurred at the default thresholds.
-Stop here. The benefit of switching sessions remains open. Distribution
-and release work remain on hold.
+Phase 6 has a [local marketplace candidate](phase6.md). Offline checks
+passed on macOS and on the earlier Linux candidate. The macOS three-session
+exercise passed on Claude Code 2.1.353 and 2.1.357 using the installed cache.
+Linux is experimental and its live check is deferred. Automatic discovery
+in a clean authenticated profile remains unverified. No publication or tag
+is authorized.
 
 Relay should let a person leave a long coding task running and return to
 work that still respects their instructions. Two questions determine whether
@@ -95,7 +99,8 @@ Target the [Relay repository](https://github.com/Abstract-Dex/relay) and a
 self-hosted Claude Code plugin marketplace. Check name availability, package
 layout, the license file, setup disclosures and the supported version range.
 Test installation, update, disablement, uninstallation and retained-data
-cleanup on macOS and Linux before advertising installation commands.
+cleanup on each platform before advertising installation there. Linux stays
+experimental until its deferred live exercise passes.
 
 **Exit criteria** — A clean environment can install the released plugin,
 run the exercise and remove it. Document which data remains. Publishing

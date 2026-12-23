@@ -16,6 +16,7 @@ and link the superseding record from the old one.
 | [0008](0008-apache-2-only.md) | Which license applies to Relay? |
 | [0009](0009-recovery-checkpoints.md) | How do partial writes and restarts affect recovery? |
 | [0010](0010-terminal-controls.md) | How are terminal actions authorized and separate tasks kept apart? |
+| [0011](0011-distribution-candidate.md) | What belongs in the local marketplace candidate and how is it tested? |
 
 The original cctop idea proposed adding CLI commands, parsing transcripts,
 launching terminal windows and sharing a project-local note. The standalone

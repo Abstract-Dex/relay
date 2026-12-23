@@ -2,8 +2,8 @@ import { expect, mock, test, type Engine } from "claude-code/testing"
 import type { On, PromptOrigin, SessionState } from "claude-code"
 import { initial } from "../src/state.ts"
 
-async function simulation($: Engine, on: On, review?: string) {
-  const cwd = "/private/tmp/relay-phase1.abcdefgh/fixture"
+async function simulation($: Engine, on: On, review?: string, root = "/private/tmp/relay-phase1.abcdefgh", version = "2.1.353") {
+  const cwd = root + "/fixture"
   const owner = "aaaaaaaa-0000-4000-8000-000000000000"
   const files = new Map<string, { text: string, version: number }>()
   let state = ""
@@ -14,7 +14,7 @@ async function simulation($: Engine, on: On, review?: string) {
     state = JSON.stringify({ ...initial(owner), version: 2, chainId: owner, cwd,
       createdAt: 1, calibrated: true, cycle: { step: -1 },
       events: [{ ms: 0, phase: "monitoring", action: "armed", owner, turn: "", edits: 0, attempt: 0, remaining: 3 }] })
-    files.set("/private/tmp/relay-phase1.abcdefgh/data/chains/" + owner + "/state.json", { text: state, version: 1 })
+    files.set(root + "/data/chains/" + owner + "/state.json", { text: state, version: 1 })
     on("agent.list", () => ({ value: [] }))
     on("agent.limits", () => ({ value: { concurrent: 1, depth: 1, isBackgroundEnabled: false } }))
     on("tool.call", { tool: "AskUserQuestion" }, () => {
@@ -24,7 +24,7 @@ async function simulation($: Engine, on: On, review?: string) {
   }
 
   on("session.start", () => ({ cwd }))
-  on("session.version", () => ({ value: { version: "2.1.353" } }))
+  on("session.version", () => ({ value: { version } }))
   on("command.register", (_, e) => ({ value: { command: e.name } }))
   on("tool.register", (_, e) => ({ value: { tool: "mcp__relay__" + e.name } }))
   on("turn.start", (_, e) => ({ turnId: e.turnId }))
@@ -88,6 +88,30 @@ async function simulation($: Engine, on: On, review?: string) {
       $.tool.run({ tool: `mcp__relay__handoff_${name}`, tool_use_id: "call", ...input, agentId }),
   }
 }
+
+test("2.1.357 arms in a private macOS fixture and samples only the main turn", async ($, on) => {
+  const sim = await simulation($, on, undefined, undefined, "2.1.357")
+  await sim.start("A")
+  await sim.step(1, "subagent")
+  expect(sim.events().map(e => e.action)).toEqual(["armed", "turn", "baseline"])
+  expect((await sim.command("status")).text).toContain("3 remaining")
+})
+
+test("a verified private Linux fixture can arm with the same defaults", async ($, on) => {
+  const sim = await simulation($, on, undefined, "/tmp/relay-phase1.abcdefgh")
+  expect(sim.events()).toMatchObject([{ action: "armed", remaining: 3 }])
+})
+
+test("a lookalike fixture outside a temporary root stays inert", async ($, on) => {
+  const cwd = "/work/tmp/relay-phase1.abcdefgh/fixture"
+  const id = "aaaaaaaa-0000-4000-8000-000000000000"
+  mock.env(on, { RELAY_CHAIN_ID: id, RELAY_PRIVATE_CHAIN: id })
+  on("session.start", () => ({ cwd }))
+  let registrations = 0
+  on("command.register", (_, e) => { registrations++; return { value: { command: e.name } } })
+  await $.session.start({ cwd, surface: "terminal", isInteractive: true })
+  expect(registrations).toBe(0)
+})
 
 test("unexpected input stops with origin metadata only", async ($, on) => {
   const sim = await simulation($, on)
@@ -277,8 +301,9 @@ test("native defaults are read from the plugin manifest and scope", {
   expect(sim.events().at(-1)?.action).toBe("baseline")
 })
 
-for (const invalidConfig of [false, true]) {
-  test(invalidConfig ? "invalid limits explain the settings failure" : "incompatible builds identify the tested host", {
+for (const version of ["2.1.357", "2.0.0", "2.1.356", "2.1.358", "2.1.357-beta.1"]) {
+  const invalidConfig = version === "2.1.357"
+  test(invalidConfig ? "invalid limits explain the settings failure" : "unverified build stays disabled: " + version, {
     options: { allowance: invalidConfig ? 0 : 3 },
   }, async ($, on) => {
     const owner = "aaaaaaaa-0000-4000-8000-000000000000"
@@ -287,12 +312,12 @@ for (const invalidConfig of [false, true]) {
     mock.env(on, { RELAY_CHAIN_ID: owner, RELAY_PRIVATE_CHAIN: owner })
     on("session.id", () => ({ value: owner }))
     on("session.start", () => ({ cwd }))
-    on("session.version", () => ({ value: { version: invalidConfig ? "2.1.353" : "2.0.0" } }))
+    on("session.version", () => ({ value: { version } }))
     on("ui.toast", (_, e) => { notices.push(JSON.stringify(e)); return { value: undefined } })
     let registrations = 0
     on("command.register", (_, e) => { registrations++; return { value: { command: e.name } } })
     await $.session.start({ cwd, surface: "terminal", isInteractive: true })
-    expect(notices.join(" ")).toContain(invalidConfig ? "plugin settings" : "2.1.353")
+    expect(notices.join(" ")).toContain(invalidConfig ? "plugin settings" : "2.1.353 or 2.1.357")
     expect(registrations).toBe(0)
   })
 }

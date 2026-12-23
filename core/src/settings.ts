@@ -1,5 +1,8 @@
 import type { PluginOptions } from "claude-code"
 
+// Staging checks the manifest against this exact set of tested builds.
+export const supportedBuilds: readonly string[] = ["2.1.353", "2.1.357"]
+
 export const defaults = {
   automatic: true, advisoryPercent: 60, advisoryTokens: 200000,
   urgentPercent: 80, urgentTokens: 250000, allowance: 3,

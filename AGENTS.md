@@ -1,9 +1,9 @@
 # Working on Relay
 
-Relay is an independent Claude Code Mod and skill. Phase 5 is complete.
-The [core](core/README.md) is limited to synthetic evaluations. Wait for
-explicit authorization before starting another milestone or distributing
-the plugin.
+Relay is an independent Claude Code Mod and skill. The [Phase 6 candidate](docs/phase6.md)
+is local and restricted to synthetic evaluations. Keep installation commands
+out of public guidance until the live checks pass. Publishing and tagging
+each require explicit approval.
 
 ## Read first
 
@@ -44,6 +44,9 @@ documents. Run `claude plugin validate core --strict` and
 `claude plugin test core` from the repository root. Follow the
 [offline checks](core/README.md#offline-checks) for strict TypeScript
 validation against the installed host. Record the tested version and outcomes.
-Keep proposed behavior distinct from measured results.
+For packaging changes also validate the root marketplace with
+`claude plugin validate . --strict` and run the isolated offline check
+in [Phase 6](docs/phase6.md#offline-check). Keep proposed behavior
+distinct from measured results.
 
 `CLAUDE.md` imports this file so both assistants use the same instructions.

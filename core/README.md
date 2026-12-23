@@ -1,13 +1,24 @@
 # Relay core
 
-Relay is for isolated evaluations on Claude Code 2.1.353. A successful preparation can replace
-the active conversation and initiate billable turns. The terminal adapter
+Relay accepts only Claude Code 2.1.353 and 2.1.357 for isolated evaluations.
+Linux support is experimental. Live verification on Linux is deferred.
+A successful preparation can replace the active conversation and initiate
+billable turns. The terminal adapter
 only arms in private synthetic projects with an explicitly supplied
 initial session ID. The [CSV fixture](../fixtures/csv/CLAUDE.md) tests
 the lifecycle. The [Phase 5 comparison](../fixtures/comparison/README.md)
 uses four different tasks and ordinary thresholds. Keep it out of real
 projects. The Mod uses only native APIs. The fixture setup uses Node for a separate
 [storage check](../fixtures/check-storage.mjs).
+
+## Distribution boundary
+
+The [local marketplace rehearsal](../docs/phase6.md) stages this runtime
+with a [standalone guide](../docs/package.md) and a copy of the root
+license. Only the staged tree is a candidate. Leave tests and generated
+types in the development checkout. The fixture guard accepts canonical
+`/private/tmp` and `/tmp` roots for macOS and Linux respectively.
+The [storage check](../fixtures/check-storage.mjs) rejects aliases.
 
 ## Components
 

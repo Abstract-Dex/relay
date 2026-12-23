@@ -52,7 +52,7 @@ a permission change or an allowance override.
 | `handoff_read()` | Return the single consolidated note bound to the verified successor. Refuse unrelated or superseded sessions. Repeated reads return the same note for this attempt. |
 | `handoff_accept()` | Acknowledge retrieval and successful verification. Refuse before read or from another session. Repeat calls return the original result. |
 
-Claude Code 2.1.353 exposes these tools as `mcp__relay__<name>`.
+Claude Code 2.1.353 and 2.1.357 expose these tools as `mcp__relay__<name>`.
 The companion skill is `relay:prepare-handoff`. Manual preparation starts
 in a fresh main turn in the current session and uses the same tool checks.
 Never parse prose in the assistant's final answer to infer a tool decision.

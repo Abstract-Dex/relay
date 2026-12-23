@@ -5,11 +5,11 @@ import { Relay, type Host } from "./relay.ts"
 import { lastAction, type Snapshot } from "./recovery.ts"
 import { report } from "./report.ts"
 import { chains } from "./chains.ts"
-import { settings, type Settings } from "./settings.ts"
+import { settings, supportedBuilds, type Settings } from "./settings.ts"
 import { review } from "./state.ts"
 import { storage, uuid } from "./storage.ts"
 
-const fixture = /^(\/private\/tmp\/relay-phase1\.[a-zA-Z0-9]{8})\/fixture(?:\/trial(\.[a-zA-Z0-9]{8}))?$/
+const fixture = /^((?:\/private)?\/tmp\/relay-phase1\.[a-zA-Z0-9]{8})\/fixture(?:\/trial(\.[a-zA-Z0-9]{8}))?$/
 const empty = { type: "object", properties: {}, additionalProperties: false }
 const foregroundTools = new Set(["Skill", "Read", "Edit", "Bash",
   "mcp__relay__handoff_status", "mcp__relay__handoff_prepare",
@@ -130,14 +130,15 @@ export const register: Register = (on, options) => {
       return next(e)
     }
     if (!enabled) opening = true
-    let problem = "Use Claude Code 2.1.353 with native terminal commands and tools."
+    const hosts = supportedBuilds.join(" or ")
+    let problem = "Use Claude Code " + hosts + " with native terminal commands and tools."
     try {
-      if ((await $.session.version()).version !== "2.1.353") throw Error("Unsupported build")
+      if (!supportedBuilds.includes((await $.session.version()).version)) throw Error("Unsupported build")
       const id = await $.session.id()
       if (!uuid.test(id)) throw Error("Unsupported session")
       problem = "Correct the Relay plugin settings and restart. Check counts and threshold order."
       config = settings(options)
-      problem = "Check command conflicts and native tool support on Claude Code 2.1.353."
+      problem = "Check command conflicts and native tool support on Claude Code " + hosts + "."
       const spec = { description: "Transfer unfinished work or manage Relay",
         argumentHint: "[status|off|on|cancel|extend|new|retry|cleanup]", immediate: true, isTerminalOnly: true } as const
       if (command === "handoff") {

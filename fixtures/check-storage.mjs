@@ -3,7 +3,7 @@
 import { lstatSync, readdirSync, realpathSync } from 'node:fs'
 
 const directory = process.argv[2]
-const path = /^\/private\/tmp\/(relay-phase1\.\w{8})\/(data(?:\.\w{8})?)\/chains\/([a-f0-9-]{36})$/
+const path = /^((?:\/private)?\/tmp\/relay-phase1\.[a-zA-Z0-9]{8})\/(data(?:\.[a-zA-Z0-9]{8})?)\/chains\/([a-f0-9-]{36})$/
 const match = path.exec(directory)
 function check(condition) {
   if (!condition) throw Error('Unsafe fixture')
@@ -18,7 +18,7 @@ function verify(name, isDirectory) {
 
 try {
   check(process.umask() === 0o077 && match && match[3] === process.env.RELAY_CHAIN_ID)
-  const root = '/private/tmp/' + match[1]
+  const root = match[1]
   const data = root + '/' + match[2]
   for (const dir of [root, data, data + '/chains', directory, directory + '/notes']) verify(dir, true)
   for (const name of readdirSync(directory)) {

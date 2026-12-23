@@ -1,7 +1,12 @@
 {
   "name": "relay",
-  "version": "0.0.4",
-  "description": "Relay handoff core for isolated interactive terminal evaluations.",
+  "version": "0.0.6-rc.2",
+  "description": "Synthetic terminal trials only. Linux is experimental. Relay can replace the conversation, save a private note and start a billable turn automatically. Three automatic handoffs per task by default.",
+  "homepage": "https://github.com/Abstract-Dex/relay",
+  "repository": "https://github.com/Abstract-Dex/relay",
+  "engines": {
+    "claude-code": "2.1.353 || 2.1.357"
+  },
   "author": {
     "name": "Rajdeep Basu"
   },
