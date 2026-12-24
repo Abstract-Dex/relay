@@ -1,120 +1,100 @@
 # Relay
 
-Relay is an experimental Claude Code plugin for continuing a long task in a fresh
-conversation, in the same terminal. The agent chooses a safe place to stop.
-Relay saves a short handoff note, switches conversations and asks the next
-agent to verify the work before continuing.
+**Continue a long Claude Code task in a fresh conversation without leaving your terminal.**
 
-**Phase 6 is a local distribution rehearsal.** The [candidate](docs/phase6.md)
-is limited to private synthetic projects on Claude Code 2.1.353 or 2.1.357.
-Both builds passed the three-session exercise on macOS using the installed
-cache. **Linux support is experimental.** Live verification on Linux is
-deferred. The marketplace is unpublished.
+Relay carries a short handoff note from one session to the next. The new
+session checks the note against your working tree before it resumes editing.
+Your files, staged changes and uncommitted work stay in place.
 
-**Phase 5 compared Relay with two native compaction settings.** All three
-conditions passed 8 of 8 synthetic trials. Relay requested two handoffs.
-Both agents were finishing and stayed in place. The benefit of switching
-sessions remains unproven. See the [results and limits](docs/phase5.md)
-and [reproduction guide](fixtures/comparison/README.md).
+[How it works](#how-it-works) · [Terminal controls](docs/controls.md) · [Run an evaluation](core/README.md) · [Documentation](docs/README.md)
 
-**Phase 4 added [terminal controls](docs/controls.md) for isolated CSV trials.**
-On Claude Code 2.1.353 the [live checks](docs/phase4.md) covered automatic
-and manual transfers, recovery, allowance changes and confirmed cleanup.
-Relay uses `/relay-handoff` if the host refuses `/handoff`.
+> [!IMPORTANT]
+> Relay is an experimental plugin for **private synthetic projects only**.
+> The marketplace is unpublished. The adapter accepts Claude Code **2.1.353**
+> and **2.1.357** in an interactive terminal. Live trials ran on macOS.
+> Linux support is experimental.
 
-**Phase 3 passed the [live and simulated recovery checks](docs/phase3.md).**
-Three unattended CSV runs crossed three sessions each. After a crash or
-dropped prompt, the verified successor continued only after human review
-and a new prompt. No recovery repeated an edit or charged a handoff twice.
+## One task, three sessions
 
-**Phase 2 passed in the isolated CSV exercise.** The [core](core/README.md)
-ran the task across three sessions in one Claude Code 2.1.353 terminal.
-The [results and limits](docs/phase2.md) separate live observations from
-synthetic checks. The adapter is restricted to disposable fixtures.
+Suppose a CSV exporter sorts rows by key when it should preserve input order.
+You ask Claude to write a regression test first, fix the bug and check that
+JSON exports still work. Here's how the [CSV exercise](docs/evaluation.md)
+splits that work across two handoffs.
 
-The [Phase 1 report](docs/phase1.md) records the original feasibility
-test, three live failure cases and the lessons that shaped the core.
-The [CSV fixture](fixtures/csv/CLAUDE.md) was used for the lifecycle trials.
-There is no release or evidence of a quality advantage over compaction.
-See the [plan](docs/PLAN.md) and [evaluation](docs/evaluation.md).
-
-## What a handoff should feel like
-
-Imagine Claude is halfway through a refactor. It has used 122,000 tokens
-of a 200,000-token window. It finishes the test it's writing, records the
-failing assertion and saves the next step. After the turn ends, a fresh
-conversation opens in place. The successor checks the working tree,
-reproduces the failure and continues the refactor.
-
-The intended terminal notices are brief.
-
-```text
-Relay · 61% of 200k · Handoff requested
-Relay · Note saved · Waiting for the current turn to finish
-Relay · Handoff 1 of 3 accepted · Continuing in a fresh session
+```mermaid
+flowchart LR
+    A("Session A<br/>Reproduce the bug") -->|Failing test| B("Session B<br/>Fix row ordering")
+    B -->|Fix to verify| C("Session C<br/>Check CSV and JSON")
+    classDef session fill:#eaf2ff,stroke:#4876bb,color:#183762
+    classDef verified fill:#dcfce7,stroke:#23825a,color:#115239
+    class A,B session
+    class C verified
 ```
 
-If the agent finishes the task, the conversation stays open. If the user
-changes direction, the pending handoff is cancelled. If a transition breaks,
-Relay shows how to recover. The previous conversation remains available
-through Claude Code's [resume controls](https://code.claude.com/docs/en/commands)
-subject to local history retention.
+Here's a short excerpt from a possible [handoff note](docs/handoff-protocol.md#example-note).
 
-## What enabling Relay will authorize
+> **Progress** — The regression test fails when a row has an empty key.<br/>
+> **Keep** — Preserve the user's README edit and the existing JSON behavior.<br/>
+> **Next** — Reproduce the failure, then inspect the sort in the CSV writer.
 
-**Automatic handoff will be on by default** in the scope where the user
-installs and enables Relay. It can clear the current conversation, start
-another model turn and consume additional usage without a confirmation for
-each transition. An urgent warning alone can never clear a conversation.
-Ordinary tool permissions still apply. Unattended work may pause for approval.
+Session B can now check the failure for itself. When the last checks pass,
+session C reports the result and the conversation stays open.
 
-| Default | Value |
+## How it works
+
+1. **Request.** Relay monitors the main agent's context usage. At a threshold,
+   it asks the agent to find a stopping point. The agent can defer while work
+   is in flight or finish the task in place.
+2. **Prepare.** The agent records the goal, constraints, corrections, progress
+   and next action. Relay validates the note and saves it locally.
+3. **Switch.** After a successful turn, Relay checks that the terminal is idle,
+   the session still owns the task and no new input is pending. It opens a
+   fresh conversation in the same folder and verifies the new session ID.
+4. **Resume.** The new session reads the note, inspects the files and accepts
+   the handoff before editing. If the switch is uncertain, Relay pauses for
+   [human review](docs/controls.md#recover-a-handoff).
+
+A native TypeScript [Mod](docs/architecture.md) manages the switch. A
+[skill](core/skills/prepare-handoff/SKILL.md) guides the agent's decisions.
+Relay has no runtime npm dependencies, separate service or transcript search.
+
+## Controls and defaults
+
+**Automatic handoffs are on by default once Relay starts monitoring a task.** A switch
+can start a billable model turn without another confirmation. Normal tool
+permissions still apply. Relay announces `/relay-handoff` if `/handoff` is
+already taken. Use the command name shown in your terminal.
+
+| Action | Command |
 | --- | --- |
-| Advisory | 60% of the model window or 200,000 tokens, whichever comes first |
-| Urgent | 80% or 250,000 tokens, whichever comes first |
-| Automatic allowance | Three handoffs per chain, up to four sessions without an extension |
-| Handoff note | Target about 2,000 tokens, maximum 12,000 UTF-8 bytes |
-| Acknowledgment warning | Five minutes |
-| Always-visible indicator | Off |
+| Check context, remaining handoffs and blockers | `/handoff status` |
+| Request a manual handoff | `/handoff` |
+| Stop a pending handoff | `/handoff cancel` |
+| Turn off automatic handoffs for this task | `/handoff off` |
 
-The [user controls](docs/controls.md) include `/handoff` for a manual
-handoff, `/handoff off` to disable automation and `/handoff cancel` to stop a
-pending transition. Use the command name shown by Relay in the fixture.
+By default, the first reminder comes at **60%** of the context window or
+**200,000 tokens**, whichever comes first. The urgent reminder comes at
+**80%** or **250,000 tokens**. Each task starts with **three automatic handoffs**.
+Manual handoffs use model capacity and leave that allowance intact.
+[All commands and settings](docs/controls.md)
 
-Relay uses a TypeScript Mod and a skill in an interactive Claude Code
-terminal. No cctop installation, status line changes,
-separate server or terminal launcher are required by the design.
+## What the trials show
 
-## Privacy
+- **Continuity.** On macOS, both Claude Code builds completed the CSV
+  exercise from one prompt across three sessions. The exercise
+  used calibrated thresholds to trigger the switches. [Live results](docs/phase6.md#successful-macos-runs)
+- **Quality.** Relay, default native compaction and earlier native compaction
+  each passed 8 of 8 tasks. Both Relay requests ended with the agent finishing
+  in place. The benefit of switching sessions remains unproven. [Comparison](docs/phase5.md)
 
-The [test setup](core/README.md) keeps agent-authored notes and chain
-metadata in a private temporary directory. The planned release location
-is `~/.local/share/handoff/`. Notes may contain private project information.
-The successor receives the note as a tool result in the normal Claude Code
-conversation. Relay will make no independent network requests, collect no
-telemetry and perform no transcript searches. Read the [privacy model](docs/privacy.md)
-before running the exercise.
+## Explore Relay
 
-## Design documents
-
-| If you want to… | Read |
-| --- | --- |
-| Understand the terms | [Glossary](GLOSSARY.md) |
-| See the milestones and first experiment | [Plan](docs/PLAN.md) |
-| Understand the Mod, skill and host requirements | [Architecture](docs/architecture.md) |
-| Follow one handoff and see a sample note | [Handoff protocol](docs/handoff-protocol.md) |
-| Check cancellation, retries and recovery | [State machine](docs/state-machine.md) |
-| Understand chain ownership and durable records | [Data storage](docs/data-storage.md) |
-| Review the candidate, compatibility and removal checks | [Distribution rehearsal](docs/phase6.md) |
-| Review commands, settings and notices | [User controls](docs/controls.md) |
-| Review the design rationale | [Decision records](docs/adr/README.md) |
-| Test the product hypothesis | [Evaluation](docs/evaluation.md) |
-| Contribute to the repository | [Contributor instructions](AGENTS.md) |
+- [Run offline checks](core/README.md#offline-checks) or [reproduce the macOS exercise](core/README.md#repeat-the-live-check-on-macos).
+- [Review privacy and storage](docs/privacy.md). Notes enter model context and local records survive plugin removal.
+- [Browse the guides, design decisions and trial reports](docs/README.md).
 
 ## License
 
-Copyright (c) 2026 Rajdeep Basu
-
-Relay is licensed under the [Apache License, Version 2.0](LICENSE).
+[Apache License 2.0](LICENSE) · Copyright 2026 Rajdeep Basu
 
 Relay is an independent project and is unaffiliated with Anthropic.

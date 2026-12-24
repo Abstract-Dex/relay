@@ -1,13 +1,17 @@
 # Evaluation
 
-Experiment 1 passed in an isolated terminal. See the [core results](phase2.md)
-and [sanitized events](phase2-events.csv). To repeat it, follow the
-[trial guide](../core/README.md#repeat-the-live-check-on-macos) with the
-[CSV fixture](../fixtures/csv/CLAUDE.md). The [Phase 1 report](phase1.md)
-covers the original live fault injections. Experiment 2 ran in 24 private
-fixtures. See the [Phase 5 results](phase5.md), [measurements](phase5-results.csv)
-and [matched trial protocol](../fixtures/comparison/README.md).
-A reliable transition and a better coding outcome are separate claims.
+Relay has two evaluation goals. A successful transfer shows that work
+can continue in a fresh session. Measuring its effect on quality requires
+tasks with enough work left to exercise that transfer.
+
+| Question | Recorded result | Reproduce |
+| --- | --- | --- |
+| Can one task span three sessions? | [Two verified switches](phase6.md#successful-macos-runs) on each tested macOS build with calibrated thresholds | [CSV trial](../core/README.md#repeat-the-live-check-on-macos) |
+| Does enabling Relay improve outcomes? | [8 of 8 passes per condition](phase5.md) with zero transfers at default thresholds | [Matched trials](../fixtures/comparison/README.md) |
+
+See the [trial reports](README.md#review-the-evidence) for setup details
+and limits, or inspect the [session events](phase6-events.csv) and
+[comparison measurements](phase5-results.csv).
 
 ## Experiment 1 — Can a task cross two session boundaries?
 
@@ -54,9 +58,9 @@ reproduced. Report the most recent host version actually tested.
 
 ### Failure cases
 
-The [Phase 3 results](phase3.md) separate live terminal and process
+The [recovery checks](phase3.md) separate live terminal and process
 failures from simulated write faults and local filesystem checks.
-The [Phase 4 results](phase4.md) cover terminal controls, manual handoff
+The [interface checks](phase4.md) cover terminal controls, manual handoff
 and the local measurements for each accepted transfer.
 
 | Inject | Expect |
@@ -84,7 +88,7 @@ one short task that should never trigger a handoff.
 | --- | --- |
 | A | Native Claude Code with its default auto-compaction behavior |
 | B | Native compaction earlier, at a documented comparable token boundary |
-| C | Relay with its production defaults and native compaction still enabled |
+| C | Relay with its default thresholds and native compaction still enabled |
 
 Start every run from the same fixture revision, uncommitted changes,
 instructions, model, effort, permissions and tool access. Use an equal time

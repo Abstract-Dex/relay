@@ -1,6 +1,6 @@
-# Phase 3 recovery checks
+# Recovery after interrupted handoffs
 
-The synthetic core passed the [Phase 3 exit checks](PLAN.md#3-make-failures-recoverable)
+The synthetic core passed the [recovery checks](PLAN.md#3-make-failures-recoverable)
 on Claude Code 2.1.353, macOS 27.2.1 arm64. Only disposable projects
 are supported. The [trial guide](../core/README.md) covers setup and review.
 

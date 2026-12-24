@@ -1,6 +1,6 @@
 # Working on Relay
 
-Relay is an independent Claude Code Mod and skill. The [Phase 6 candidate](docs/phase6.md)
+Relay is an independent Claude Code Mod and skill. The [marketplace candidate](docs/phase6.md)
 is local and restricted to synthetic evaluations. Keep installation commands
 out of public guidance until the live checks pass. Publishing and tagging
 each require explicit approval.
@@ -46,7 +46,7 @@ documents. Run `claude plugin validate core --strict` and
 validation against the installed host. Record the tested version and outcomes.
 For packaging changes also validate the root marketplace with
 `claude plugin validate . --strict` and run the isolated offline check
-in [Phase 6](docs/phase6.md#offline-check). Keep proposed behavior
+in the [marketplace rehearsal](docs/phase6.md#offline-check). Keep proposed behavior
 distinct from measured results.
 
 `CLAUDE.md` imports this file so both assistants use the same instructions.

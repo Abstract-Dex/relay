@@ -1,4 +1,4 @@
-# Phase 1 live results
+# Prototype trials in an interactive terminal
 
 **Passed on Claude Code 2.1.352, macOS 27.2.1 arm64, December 19, 2026.**
 Trial 11 completed the [three-session exercise](evaluation.md) in one
@@ -79,7 +79,7 @@ No settings files or status lines were changed.
 Trials 5–11 used session-only rules for two absolute Edit paths, six exact
 commands and four named Relay tools. From trial 6 background tasks were
 disabled. From trial 7 unrelated MCP configurations were excluded and
-ToolSearch was available. The CLI updated during trial 5. Later Phase 1
+ToolSearch was available. The CLI updated during trial 5. Later prototype
 trials pinned 2.1.352.
 
 The [fixture](../fixtures/csv/CLAUDE.md) emits 160 lines of 100 digits
