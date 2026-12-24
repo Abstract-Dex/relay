@@ -1,4 +1,4 @@
-# Phase 5 · Does Relay improve outcomes?
+# Relay and native compaction compared
 
 **All three conditions passed 8 of 8 tasks.** Default native behavior
 finished fastest in aggregate. Relay requested two handoffs. Both agents
@@ -107,7 +107,7 @@ notes, clears, successor starts, acceptances, recoveries or unresolved
 attempts. All eight checkpoint pairs replayed with three handoffs left.
 No short task triggered a request. With no accepted transfer, note bytes,
 pre-clear and fresh counts, reduction and time to acceptance are
-inapplicable. [Phase 4 transfers](phase4.md) used a low test threshold
+inapplicable. [Terminal control trials](phase4.md) used a low test threshold
 and are excluded from this comparison.
 
 ## Verification

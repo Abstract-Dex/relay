@@ -24,7 +24,7 @@ The agent, a note, a bridge or a plugin cannot authorize a command.
 | `/handoff cancel` | Cancel the pending attempt. After a clear, keep the fresh conversation and show any outstanding recovery step. |
 | `/handoff extend` | Explicitly grant another configured batch of automatic handoffs to this chain. Display the revised balance. |
 | `/handoff new` | Start a separate chain for a new task from the current session. Leave the conversation and files alone. Require resolution of an active transition first. |
-| `/handoff retry` | Review a recoverable attempt and retry only the verified missing action. Never resend work of uncertain status automatically. |
+| `/handoff retry` | Review a paused attempt and choose how Relay handles your next prompt. |
 | `/handoff cleanup` | Preview inactive chains eligible for removal, then require explicit confirmation. |
 
 Type commands at idle where possible. Even typing a draft during an active
@@ -34,10 +34,7 @@ A manual request starts a billable preparation turn. The agent can decline
 if there is no safe unfinished step. At zero allowance a manual transfer
 is still available.
 
-Retry offers a native review. It can rearm monitoring or require fresh
-verification on your next prompt. It never sends a prompt or repeats a
-clear. A known veto requires fresh preparation. An uncertain clear stays
-blocked. Cleanup shows one retired chain ID and file counts per confirmation.
+Cleanup shows one retired chain ID and file counts per confirmation.
 Choose **Keep files** to decline. An unavailable question tool prevents
 approval. See [review and removal](../core/README.md#review-a-retained-synthetic-chain).
 
@@ -45,6 +42,37 @@ A user returning to a superseded session sees the successor ID and can
 explicitly start a separate chain. No language-based task detection or
 calendar reset. A manual handoff still needs a safe stopping point and a
 verified current owner.
+
+## Recover a handoff
+
+If work stops during a switch, check `/handoff status` and stop any other
+writers. Inspect the working tree for edits that may have already landed.
+Use `/handoff retry` to review the last confirmed state.
+
+```mermaid
+flowchart TD
+    R{"Switch status?"}
+    R -->|Before switching| A("Prepare again")
+    R -->|New session verified| B("Verify the note again")
+    R -->|Outcome unknown| C("Stay paused")
+    classDef review fill:#eaf2ff,stroke:#4876bb,color:#183762
+    classDef paused fill:#fff1d6,stroke:#af7012,color:#6d4207
+    class A,B review
+    class C paused
+```
+
+- **Original session.** If the switch was cancelled or vetoed, choose
+  **Monitor my next prompt**. A new handoff needs a fresh note.
+- **New session awaiting acceptance.** Choose **Verify on my next prompt**.
+  Ask the agent to read the note, check the files and accept before editing.
+  A verified automatic switch has already used one handoff.
+- **Uncertain outcome.** Leave Relay paused. Inspect both sessions and
+  [review the retained records](../core/README.md#review-a-retained-synthetic-chain)
+  before doing more work.
+
+Retry never clears the conversation or submits a prompt. A five-minute
+warning means acknowledgment is overdue. Check for a running turn before
+deciding whether to intervene.
 
 ## Configuration
 

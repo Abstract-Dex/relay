@@ -1,22 +1,23 @@
-# Plan
-
-**Status** — Phases 1 and 2 passed the isolated macOS exercise.
-See the [prototype results](phase1.md) and [core results](phase2.md).
-Phase 3 passed the [live and simulated recovery checks](phase3.md).
-Phase 4 passed the [interface checks](phase4.md) in private fixtures.
-Phase 5 completed the [24-run comparison](phase5.md). All three arms
-passed their tasks. No transfer occurred at the default thresholds.
-Phase 6 has a [local marketplace candidate](phase6.md). Offline checks
-passed on macOS and on the earlier Linux candidate. The macOS three-session
-exercise passed on Claude Code 2.1.353 and 2.1.357 using the installed cache.
-Linux is experimental and its live check is deferred. Automatic discovery
-in a clean authenticated profile remains unverified. No publication or tag
-is authorized.
+# Project goals and release criteria
 
 Relay should let a person leave a long coding task running and return to
 work that still respects their instructions. Two questions determine whether
 it is worth shipping. Can it transfer control reliably? Does doing so improve
 outcomes compared with earlier native compaction?
+
+The [trial reports](README.md#review-the-evidence) record results for
+each exercise. The checks below define what counts as a pass.
+
+## Open questions
+
+- **Task quality.** The [comparison](phase5.md) produced no transfers.
+  How does a handoff affect a task with substantial work left at the threshold?
+- **Plugin discovery.** Can a clean, authenticated macOS profile discover
+  Relay automatically and complete the [installed exercise](phase6.md#live-exercise)?
+- **Linux support.** Can an interactive terminal complete both transfers and
+  preserve recovery records through removal? Linux remains experimental.
+- **Distribution.** The local rehearsal used Git on disk. A hosted fetch
+  remains unverified. Publishing and tagging each require explicit approval.
 
 ## 1. Prove the lifecycle
 
@@ -63,7 +64,7 @@ missing usage, stale events, preservation of constraints, multibyte note
 limits and repeated calls. The real three-session exercise still passes.
 
 See the [core and reproduction instructions](../core/README.md).
-The Phase 2 adapter remains restricted to the synthetic fixture.
+The terminal adapter runs only in private synthetic fixtures.
 
 ## 3. Make failures recoverable
 

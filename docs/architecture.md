@@ -1,24 +1,34 @@
 # Architecture
 
-Relay runs inside an interactive Claude Code terminal on macOS. Linux support is experimental.
-One plugin packages a strict TypeScript Mod and a skill. The Mod owns the
-transition. The skill guides judgment about unfinished work. The main agent
-writes the summary through a tool. No separate service watches the session.
+Relay runs inside an interactive Claude Code terminal. The main agent uses
+a [skill](../core/skills/prepare-handoff/SKILL.md) to decide when another
+session could pick up the task. A TypeScript Mod validates the note, manages
+the switch and tracks which session owns the task.
 
-```text
-Claude Code                         Relay Mod
-usage and main-turn events  ──────► threshold checks
-                                          │ request
-main agent with skill       ◄─────────────┘
-  │ handoff_prepare
-  └───────────────────────────────► validate and save note + chain state
-successful turn, then idle  ──────► recheck ownership and readiness
-  ◄──────────────────────────────── clear in place, verify new ID
-  ◄──────────────────────────────── submit fixed continuation prompt
-successor with skill        ──────► handoff_read
-  ◄──────────────────────────────── latest note for this successor
-verify work, then accept    ──────► handoff_accept → resume monitoring
+## One successful handoff
+
+```mermaid
+sequenceDiagram
+    participant A as Current session
+    participant R as Relay Mod
+    participant B as Fresh session
+    R->>A: Request a stopping point
+    A->>R: handoff_prepare
+    R-->>A: Note saved
+    A-->>R: Turn succeeds, terminal idle
+    Note over R: Check ownership and input
+    R->>B: Switch, verify ID, submit prompt
+    B->>R: handoff_read
+    R-->>B: Return the saved note
+    Note over B: Inspect the working tree
+    B->>R: handoff_accept
 ```
+
+The sessions share a folder and run one at a time. The [continuation prompt](handoff-protocol.md#3-transfer-control)
+is fixed. Relay returns the note only to the verified successor through
+`handoff_read`. A submitted prompt can still be dropped, so Relay waits for
+explicit acceptance. See the [state machine](state-machine.md) for interrupted
+transfers.
 
 ## Responsibilities
 
@@ -71,7 +81,7 @@ lose that proof. Recover through the user in that case.
 
 ## Measuring context
 
-The [Phase 1 timing checks](phase1.md) showed that end-of-turn
+The [prototype timing checks](phase1.md) showed that end-of-turn
 measurements can arrive too late. The [core](phase2.md) sums main
 `turn.step` input, cache reads and cache writes, then uses
 `$.session.usage().context.window` for capacity. Compare unrounded counts against the full

@@ -10,7 +10,7 @@ The Mod issues one short reminder to the main agent at each crossing during
 active work. It includes usage, urgency and the instruction to consult the
 skill. Advisory means finish the current step. Urgent means prioritize a
 safe stopping point. The threshold alone never starts a turn in an idle
-conversation. A human can initiate the same procedure with `/handoff`.
+conversation. A human can request a [manual handoff](controls.md#commands).
 
 The agent checks whether work remains, whether it has made concrete progress
 and whether a fresh session could reconstruct the state. A verified finding
@@ -50,7 +50,7 @@ a permission change or an allowance override.
 | `handoff_status()` | Read the latest valid usage, thresholds, phase and remaining allowance. Report unavailable measurements explicitly. No side effects. |
 | `handoff_prepare` | Report a decision. For readiness, supply the structured fields below. Validate, save and confirm durability before returning ready. Deferral and finishing record a decision only. |
 | `handoff_read()` | Return the single consolidated note bound to the verified successor. Refuse unrelated or superseded sessions. Repeated reads return the same note for this attempt. |
-| `handoff_accept()` | Acknowledge retrieval and successful verification. Refuse before read or from another session. Repeat calls return the original result. |
+| `handoff_accept()` | Acknowledge retrieval and successful verification. Require a note read and file inspection in the verified session. Repeat calls return the original result. |
 
 Claude Code 2.1.353 and 2.1.357 expose these tools as `mcp__relay__<name>`.
 The companion skill is `relay:prepare-handoff`. Manual preparation starts
@@ -75,45 +75,58 @@ Never truncate. A failed attempt to save leaves readiness false.
 | Failed approaches and verification | Record what was tried, observed results and checks still needed. |
 | Open questions | Identify decisions that require a person. A question blocking safe continuation prevents readiness. |
 
-Use explicit empty lists for sections with no entries. A ready note needs a
-real goal, a completion test and a next step. The Mod can validate structure
-and preserve previously saved content. It cannot prove that a summary
-accurately represents the user. If preserved content alone exceeds the limit,
+Supply every section as a list of single-line strings. Goal, criteria,
+completed work, progress, working state and verification each need at least
+one entry. Give exactly one next step and resolve all questions before
+reporting readiness. Use `[]` for empty sections. The Mod checks the
+[structure](../core/src/note.ts) and preserves prior instructions. The
+agent must check accuracy. If preserved content alone exceeds the limit,
 stop and ask the user to resolve it.
 
 ### Example note
 
-This synthetic note shows the content seen by a successor. The Mod maintains
-IDs, dates and allowance accounting separately.
+This example uses the [CSV exercise](evaluation.md) and the Markdown format
+returned by `handoff_read`. Relay tracks session IDs and allowance separately.
 
 ```markdown
-# Export rows in input order
+## Goal
+- Preserve input order in CSV exports.
 
-## Goal and acceptance criteria
-Keep the input row order in CSV exports. Equal keys keep their original order.
-The existing JSON export and all previous tests must continue to pass.
+## Acceptance criteria
+- Keep duplicate and empty keys in input order.
+- Pass the CSV and JSON tests.
 
-## User constraints and corrections
-No new dependencies. The user clarified that empty keys are valid.
+## User constraints
+- Keep the user's README edit. Add no dependencies.
 
-## Decisions
-Reuse the existing CSV writer so escaping stays consistent.
+## User corrections
+None.
 
-## Completed and progress
-Reproduced the empty-key failure. Added a failing regression case.
+## Decisions and rationale
+- Keep the existing CSV escaping logic to preserve quoted fields.
 
-## Current state
-Branch export-order. My edits are in tests/export.test.ts.
-The existing change in README.md belongs to the user. No background writers.
+## Completed work
+- Added a regression test in csv.test.mjs.
 
-## Next step and remaining work
-Inspect the sort in src/export.ts. Preserve order, then run both export suites.
+## Progress since receipt
+- Reproduced the ordering failure with an empty key.
+
+## Working state
+- On branch exercise, csv.test.mjs and README.md have uncommitted edits.
+- No background writers.
+
+## Next step
+- Reproduce the failure with node --test csv.test.mjs.
+
+## Remaining work
+- Inspect the sort in csv.mjs and fix the ordering.
+- Verify escaping, JSON output and the README edit.
 
 ## Failed approaches
-Sorting by key breaks the fixture with equal keys.
+None.
 
 ## Verification
-The new test failed on row 3 as expected. Full suite still pending.
+- The regression check failed because the empty key moved to the front.
 
 ## Open questions
 None.

@@ -1,41 +1,41 @@
 # Data storage
 
-Relay owns a private local directory outside the working tree and Claude
-Code's config folder. Keep the agreed `handoff` directory name independent
-of the plugin's display name.
+The [trial setup](../core/README.md#repeat-the-live-check-on-macos) creates
+a private data directory beside the synthetic project. Each trial keeps
+its own notes and recovery records outside the working tree and the plugin
+cache. Removing the plugin leaves these records on disk.
 
 ```text
-~/.local/share/handoff/
-  chains/
-    <chain-id>/
-      state.json
-      previous.json
-      notes/
-        <originating-session-id>.md
+<trial>/
+  fixture/
+  data/
+    chains/
+      <initial-session-id>/
+        state.json
+        previous.json
+        notes/
+          <originating-session-id>.md
 ```
 
-Create a chain at the first handoff request, or when the user explicitly
-starts one. Bind its identity to the task, original working folder and
-session lineage. Two sessions in one folder can belong to separate chains.
-Never choose a note based on the folder or modification time alone.
+Relay creates the first checkpoint when it arms. Each chain binds a task
+to its original working folder and session lineage. Two sessions in one
+folder can belong to separate chains. Relay selects a note by its chain
+and originating session, even if another note in the folder is newer.
 
-A newly disabled session may need a preference before it has a chain.
-Keep this setting scoped to its session ID until the first chain is allocated,
-then inherit it in that chain. Project and global defaults belong to the
-plugin's configuration.
+The planned location for a future release is `~/.local/share/handoff/`.
+Evaluations use the private trial directory above.
 
-## Synthetic core checkpoints
+## Checkpoints
 
-The [Phase 4 core](phase4.md) writes schema 3 and can replay schema 2
-from [Phase 3](phase3.md). Schema 3 records initial preferences, explicit
-grants, control events and retirement. The fixture creates its first
-checkpoint at arming so preferences survive without a handoff. The first record is created
+The [core](../core/src/recovery.ts) writes schema 3 and can replay schema 2
+from the [recovery trials](phase3.md). Schema 3 records initial preferences,
+explicit grants, control events and retirement. Relay creates the first record
 exclusively. Each subsequent update conditionally writes the last verified
 record to `previous.json`, then commits the new head to `state.json`.
 Both files have a 1 MiB limit. A mismatch, incomplete pair or unsupported
-version suspends automation. Phase 2 records are retained for manual
-inspection and are never migrated or overwritten at startup. The earlier
-file is evidence only. See [ADR 0009](adr/0009-recovery-checkpoints.md).
+version suspends automation. Relay retains [older records](phase2.md) for
+manual inspection. It never promotes a backup or migrates an unsupported
+record at startup. See [ADR 0009](adr/0009-recovery-checkpoints.md).
 
 The core uses a private substitute root and a separate operator-side
 mode check before launch. The confirmation variable names the chain.
@@ -52,39 +52,16 @@ Directories and binding markers remain. See [ADR 0010](adr/0010-terminal-control
 
 ## Operational metadata
 
-This shortened design example illustrates the information kept. The
-fixture stores a replayable event list in [Snapshot](../core/src/recovery.ts)
-and derives the per-attempt metrics locally.
+Relay replays the ordered events in a [snapshot](../core/src/recovery.ts)
+to check the recorded state before recovery. The [status report](../core/src/report.ts)
+derives handoff measurements from these events.
 
-```json
-{
-  "version": 1,
-  "chain_id": "chain-a",
-  "original_session_id": "session-a",
-  "current_session_id": "session-b",
-  "working_folder": "/example/export",
-  "automatic_enabled": true,
-  "automatic_handoffs": 1,
-  "maximum_handoffs": 3,
-  "phase": "monitoring",
-  "created_at": "2026-12-18T08:00:00Z",
-  "updated_at": "2026-12-18T08:06:00Z",
-  "attempts": [
-    {
-      "id": "attempt-1",
-      "mode": "automatic",
-      "predecessor": "session-a",
-      "successor": "session-b",
-      "charged": true,
-      "outcome": "accepted",
-      "previous_tokens": 122000,
-      "fresh_tokens": 18400,
-      "note_bytes": 7342,
-      "transition_ms": 14000
-    }
-  ]
-}
-```
+| Fields | Purpose |
+| --- | --- |
+| `chainId`, `cwd`, `owner`, `lineage` | Identify the task, working folder and current session. |
+| `automatic`, `remaining` | Retain the user's preference and available handoffs. |
+| `phase`, `turn`, `attempt` | Track the active transition and its last confirmed step. |
+| `cycle`, `calibrated`, `events` | Track usage thresholds and replay the sequence of decisions. |
 
 An active attempt also needs its main-turn identity, preparation status,
 expected note version, clear and submission intents, observed outcomes,

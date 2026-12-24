@@ -44,7 +44,7 @@ for per-transfer metrics. Two runs per cell are descriptive only.
 
 ## Reproduce a single run
 
-Use Claude Code 2.1.353 on macOS to reproduce the [Phase 5 comparison](../../docs/phase5.md).
+Use Claude Code 2.1.353 on macOS to reproduce the [compaction comparison](../../docs/phase5.md).
 These trials use billable model calls and can involve large cache reads.
 Get approval for each disposable workspace and the exact permissions.
 Claude can remember workspace trust. The only edit grants below apply to

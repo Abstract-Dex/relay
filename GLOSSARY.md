@@ -1,6 +1,7 @@
 # Glossary
 
-Use these terms in the interface, documentation and future code.
+A [handoff](docs/handoff-protocol.md) connects two sessions. A chain
+groups all the sessions that work on one task.
 
 | Term | Meaning |
 | --- | --- |

@@ -28,7 +28,8 @@ Deleting a local note does not erase Claude Code's history.
 
 ## Authority and isolation
 
-- Installation consents to the documented workflow in that scope. Never
+- Automation requires an explicitly configured [private fixture](../core/README.md).
+  Within it, an automatic handoff can start a billable turn. Never
   impersonate the user, broaden permissions, approve a tool on the user's
   behalf or change host policies. Approval delays are legitimate.
 - Use the permission-checked tool execution path. The
@@ -44,7 +45,7 @@ Deleting a local note does not erase Claude Code's history.
   clients, telemetry, terminal launchers or hidden background agents.
   The main agent continues authorized project work using ordinary tools.
 
-The [Phase 3 checks](phase3.md) cover synthetic privacy markers,
+The [recovery checks](phase3.md) cover synthetic privacy markers,
 conditional writes and human review. The operator verifies file modes
 outside the Mod before launching a fixture. [Confirmed cleanup](controls.md)
 checks retired records and file metadata locally. It never displays or

@@ -1,15 +1,18 @@
 # Relay core
 
-Relay accepts only Claude Code 2.1.353 and 2.1.357 for isolated evaluations.
-Linux support is experimental. Live verification on Linux is deferred.
-A successful preparation can replace the active conversation and initiate
-billable turns. The terminal adapter
-only arms in private synthetic projects with an explicitly supplied
-initial session ID. The [CSV fixture](../fixtures/csv/CLAUDE.md) tests
-the lifecycle. The [Phase 5 comparison](../fixtures/comparison/README.md)
-uses four different tasks and ordinary thresholds. Keep it out of real
-projects. The Mod uses only native APIs. The fixture setup uses Node for a separate
-[storage check](../fixtures/check-storage.mjs).
+Relay pairs a TypeScript Mod with a skill for continuing work across
+Claude Code sessions. The adapter accepts **2.1.353** and **2.1.357**
+and only arms in private synthetic projects with a supplied initial session ID.
+Automatic handoffs can replace the conversation and start billable turns.
+Live verification covers macOS. Linux support is experimental.
+
+| Goal | Start here |
+| --- | --- |
+| Validate the plugin and simulate handoffs | [Offline checks](#offline-checks) |
+| Exercise two live handoffs with calibrated thresholds | [macOS CSV trial](#repeat-the-live-check-on-macos) |
+| Compare default behavior with native compaction | [Matched trials](../fixtures/comparison/README.md) |
+| Inspect a paused trial | [Recovery](#review-a-retained-synthetic-chain) |
+| Remove an exercise and its data | [Cleanup](#stop-and-remove-a-trial) |
 
 ## Distribution boundary
 
@@ -176,12 +179,27 @@ history and workspace trust are separate and follow host retention.
 
 ## Offline checks
 
-Run `claude plugin validate core --strict` and `claude plugin test core`
-from the repository root. For strict checking with TypeScript 5.9.3, copy
+From the repository root, use either supported Claude Code build.
+
+```sh
+claude plugin validate core --strict
+claude plugin test core
+```
+
+For the isolated [marketplace check](../docs/phase6.md#offline-check),
+use Git and Node 24 or later. This exercises installation, update, removal
+and the simulator in disposable profiles.
+
+```sh
+claude plugin validate . --strict
+sh scripts/check-distribution.sh
+```
+
+For strict checking with TypeScript 5.9.3, copy
 only the build-generated `relay/.claude-plugin/types/claude-code/index.d.ts`
 from the temporary plugin into `core/.claude-plugin/types/claude-code/`
 and run `tsc -p core`. Generated types are ignored. Keep connected tool
 schemas, notes, session IDs and local state out of the repository.
 
-See the [interface checks](../docs/phase4.md) and [Phase 3 results](../docs/phase3.md) for tested recovery behavior
-and host limitations.
+See the [interface checks](../docs/phase4.md) and [recovery trials](../docs/phase3.md)
+for tested behavior and host limitations.

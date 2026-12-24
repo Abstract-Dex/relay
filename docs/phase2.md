@@ -1,10 +1,10 @@
-# Phase 2 core evaluation
+# Handoff core evaluation
 
-**Passed the [Phase 2 exit checks](PLAN.md#2-implement-the-core) on
+**Passed the [core acceptance checks](PLAN.md#2-implement-the-core) on
 Claude Code 2.1.353, macOS 27.2.1 arm64, December 19, 2026.**
 The [native Mod and skill](../core/README.md) run directly as TypeScript.
-The core supersedes the retired [Phase 1 prototype](phase1.md). Both
-phases used the same [synthetic CSV project](../fixtures/csv/CLAUDE.md).
+The core supersedes the retired [prototype](phase1.md). Both
+implementations used the same [synthetic CSV project](../fixtures/csv/CLAUDE.md).
 
 ## What ran live
 
@@ -85,7 +85,7 @@ boundaries, missing and stale data, subagents, permission waits and
 denials, preservation, exact UTF-8 limits, repeated calls, timing races,
 storage conflicts, a fourth recovery-only note and manual accounting.
 Interruption, veto and dropped submission were simulated on this core.
-The [live fault trials](phase1.md#live-fault-trials) used the Phase 1 build.
+The [live fault trials](phase1.md#live-fault-trials) used the prototype.
 
 The adapter stays restricted to explicitly armed synthetic folders.
 Directory and file modes measured 0700 and 0600 under umask 077.

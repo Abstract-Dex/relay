@@ -16,7 +16,7 @@ uncertain effect.
 | Ready | Turn ends normally and all clear conditions hold | Clearing. Save the attempt intent, recheck ownership and ask the host to clear once. |
 | Clearing | Expected replacement confirmed with a different ID | Continuing. Record the new owner and any allowance charge together. Persist submission intent before prompting. |
 | Continuing | Fixed prompt starts in the bound successor | Awaiting acknowledgment. Permit retrieval of this attempt's note. |
-| Awaiting acknowledgment | Successor read the note and accepts | Monitoring. Record acceptance, report the result and start the new measurement cycle. |
+| Awaiting acknowledgment | Successor reads the note, inspects the work and accepts | Monitoring. Record acceptance, report the result and start the new measurement cycle. |
 | Any phase | Uncertain owner, interrupted transition or unreconciled effect | Recovery. Suspend automation, preserve evidence and show the relevant actions. |
 
 The host may deliver the first successor event before a submission promise
@@ -51,6 +51,8 @@ Never infer a handoff from a human's `/clear`, `/resume` or `/branch`.
 
 ## Interruptions and recovery
 
+For the terminal steps, see [Recover a handoff](controls.md#recover-a-handoff).
+
 | Situation | Required behavior |
 | --- | --- |
 | New user message, cancellation, failed turn or later edits before clear | Invalidate readiness. Keep the current conversation. Require fresh preparation before another clear. |
@@ -70,7 +72,7 @@ needs them. Never print the note body. Claude Code's
 [resume command](https://code.claude.com/docs/en/commands) can recover a
 retained conversation. Returning to it does not undo project edits.
 
-## Phase 3 compaction and review
+## Compaction and review
 
 Claude Code 2.1.353 can run `/compact` without a visible
 `session.compact` hook. The adapter also watches that specific command

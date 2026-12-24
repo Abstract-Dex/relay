@@ -1,4 +1,4 @@
-# Phase 4 interface checks
+# Terminal controls and manual handoff trials
 
 **Scope.** Disposable CSV repositories on macOS 27.2.1 arm64, Claude Code
 2.1.353, Claude Opus 5.5, a 1,000,000-token window and Node 26.13.1.
@@ -76,5 +76,6 @@ Only the pinned macOS terminal build was exercised live. The normal
 thresholds and persistent configuration scopes were not evaluated on real
 projects. Cleanup is conditional per file and can stop partway. Uncertain
 state requires inspection. The fixture still depends on an operator-side
-private-mode check. These measurements describe transfers only. Comparison
-with native compaction and distribution remain outside Phase 4.
+private-mode check. These measurements describe transfers only. See the
+[compaction comparison](phase5.md) and [distribution checks](phase6.md)
+for the other exercises.

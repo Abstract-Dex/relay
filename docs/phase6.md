@@ -1,8 +1,8 @@
-# Phase 6 · Local marketplace rehearsal
+# Local marketplace rehearsal and host compatibility
 
 **The macOS installed-cache exercise passed on Claude Code 2.1.353 and
 2.1.357. Linux support is experimental.** Linux live verification is deferred.
-There is no published candidate or release tag. The [Phase 5 comparison](phase5.md)
+There is no published candidate or release tag. The [compaction comparison](phase5.md)
 established no quality advantage. This package remains restricted to private
 synthetic fixtures. Review the [setup and removal disclosures](package.md) before
 enabling it.
