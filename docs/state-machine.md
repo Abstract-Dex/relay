@@ -104,7 +104,7 @@ revive the attempt.
 Only a quiet, resolved chain can be retired for a new task. A superseded
 session can branch from a quiet chain without modifying its successor.
 Retirement is terminal and makes a chain eligible for confirmed cleanup.
-See [ADR 0010](adr/0010-terminal-controls.md).
+See [terminal controls](controls.md#commands).
 
 ## Accounting and retries
 

@@ -2,12 +2,11 @@
 
 A Mod runs inside Claude Code with substantial access to the machine.
 Review [Anthropic's trust guidance](https://code.claude.com/docs/en/plugins/mods/overview)
-before enabling one. Relay's design limits what it uses. The first release
-must demonstrate those limits.
+before enabling one.
 
 ## What crosses a boundary
 
-| Data | Intended handling |
+| Data | How Relay uses it |
 | --- | --- |
 | Usage, session ID, folder and lifecycle events | Read only the fields needed to identify and safely continue the task. Discard unrelated event data. |
 | Handoff note | The active agent summarizes work. Relay validates and saves it locally. The successor receives it through a tool result. |
@@ -15,7 +14,7 @@ must demonstrate those limits.
 | Fixed reminders and continuation prompt | Attribute to Relay. They can trigger ordinary Claude Code model usage. |
 | Notices and diagnostics | Show short statuses, counts and safe error categories. Use a local recovery view for IDs and the note location. |
 
-Relay must make no external requests, analytics calls or additional
+Relay makes no external requests, analytics calls or additional
 summarization requests. It never reads transcripts, shell history, account
 files, credentials or unrelated tool results. A host event can contain more
 data than Relay needs. Never log or serialize the entire event.
@@ -29,13 +28,9 @@ Deleting a local note does not erase Claude Code's history.
 ## Authority and isolation
 
 - Automation requires an explicitly configured [private fixture](../core/README.md).
-  Within it, an automatic handoff can start a billable turn. Never
-  impersonate the user, broaden permissions, approve a tool on the user's
-  behalf or change host policies. Approval delays are legitimate.
-- Use the permission-checked tool execution path. The
-  [Mod declarations](https://raw.githubusercontent.com/anthropics/claude-code/main/mods/types/claude-code.d.ts)
-  distinguish tool execution from earlier interception. Confirm behavior
-  with explicit allow, ask and deny cases on the target build.
+  Within it, an automatic handoff can start a billable turn. Claude Code
+  applies ordinary tool permissions and can pause for approval.
+- Relay handles its tools through `tool.run` after permission checks.
 - Treat summaries as potentially mistaken. An inherited instruction cannot
   waive a project rule, authorize an external action or increase allowance.
   Do not execute note text as commands.
@@ -45,22 +40,13 @@ Deleting a local note does not erase Claude Code's history.
   clients, telemetry, terminal launchers or hidden background agents.
   The main agent continues authorized project work using ordinary tools.
 
-The [recovery checks](phase3.md) cover synthetic privacy markers,
-conditional writes and human review. The operator verifies file modes
-outside the Mod before launching a fixture. [Confirmed cleanup](controls.md)
-checks retired records and file metadata locally. It never displays or
-sends the note body for confirmation. The optional indicator displays
-phase and allowance only.
+## Retained data
 
-## Release checks
+The operator verifies file modes outside the Mod before launching a fixture.
+[Confirmed cleanup](controls.md#commands) checks retired records and file
+metadata locally. It never displays or sends the note body for confirmation.
+The optional indicator displays phase and allowance only.
 
-Use synthetic markers in unrelated prompt text, tool results, account-like
-fields and mock errors. Assert they never reach notes, state, notifications,
-diagnostics or metrics. Separately mark the intentional note and verify it
-appears only in the authorized handoff path and documented local storage.
-Exercise refused tool permissions, mismatched sessions, unsafe directories,
-a replaced note, simultaneous writes and cleanup during recovery.
-
-Inspect the packaged plugin's declared calls and file access. Document
-permissions, where files live, how to stop automation and how to remove
-retained data. Do not publish raw notes or real session traces.
+Removing the plugin leaves the working tree, notes, checkpoints and binding
+markers on disk. See [trial cleanup](../core/README.md#stop-and-remove-a-trial)
+for the removal procedure.

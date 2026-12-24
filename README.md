@@ -6,7 +6,7 @@ Relay carries a short handoff note from one session to the next. The new
 session checks the note against your working tree before it resumes editing.
 Your files, staged changes and uncommitted work stay in place.
 
-[How it works](#how-it-works) · [Terminal controls](docs/controls.md) · [Run an evaluation](core/README.md) · [Documentation](docs/README.md)
+[How it works](#how-it-works) · [Terminal controls](docs/controls.md) · [Run the example](core/README.md#repeat-the-live-check-on-macos) · [Documentation](docs/README.md)
 
 > [!IMPORTANT]
 > Relay is an experimental plugin for **private synthetic projects only**.
@@ -18,7 +18,7 @@ Your files, staged changes and uncommitted work stay in place.
 
 Suppose a CSV exporter sorts rows by key when it should preserve input order.
 You ask Claude to write a regression test first, fix the bug and check that
-JSON exports still work. Here's how the [CSV exercise](docs/evaluation.md)
+JSON exports still work. Here's how the [CSV exercise](core/README.md#repeat-the-live-check-on-macos)
 splits that work across two handoffs.
 
 ```mermaid
@@ -78,20 +78,11 @@ By default, the first reminder comes at **60%** of the context window or
 Manual handoffs use model capacity and leave that allowance intact.
 [All commands and settings](docs/controls.md)
 
-## What the trials show
-
-- **Continuity.** On macOS, both Claude Code builds completed the CSV
-  exercise from one prompt across three sessions. The exercise
-  used calibrated thresholds to trigger the switches. [Live results](docs/phase6.md#successful-macos-runs)
-- **Quality.** Relay, default native compaction and earlier native compaction
-  each passed 8 of 8 tasks. Both Relay requests ended with the agent finishing
-  in place. The benefit of switching sessions remains unproven. [Comparison](docs/phase5.md)
-
 ## Explore Relay
 
 - [Run offline checks](core/README.md#offline-checks) or [reproduce the macOS exercise](core/README.md#repeat-the-live-check-on-macos).
 - [Review privacy and storage](docs/privacy.md). Notes enter model context and local records survive plugin removal.
-- [Browse the guides, design decisions and trial reports](docs/README.md).
+- [Follow a handoff through the Mod](docs/architecture.md) or [browse all guides](docs/README.md).
 
 ## License
 

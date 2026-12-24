@@ -22,20 +22,17 @@ to its original working folder and session lineage. Two sessions in one
 folder can belong to separate chains. Relay selects a note by its chain
 and originating session, even if another note in the folder is newer.
 
-The planned location for a future release is `~/.local/share/handoff/`.
-Evaluations use the private trial directory above.
-
 ## Checkpoints
 
-The [core](../core/src/recovery.ts) writes schema 3 and can replay schema 2
-from the [recovery trials](phase3.md). Schema 3 records initial preferences,
+The [core](../core/src/recovery.ts) writes schema 3 and can replay schema 2.
+Schema 3 records initial preferences,
 explicit grants, control events and retirement. Relay creates the first record
 exclusively. Each subsequent update conditionally writes the last verified
 record to `previous.json`, then commits the new head to `state.json`.
 Both files have a 1 MiB limit. A mismatch, incomplete pair or unsupported
-version suspends automation. Relay retains [older records](phase2.md) for
+version suspends automation. Relay retains older records for
 manual inspection. It never promotes a backup or migrates an unsupported
-record at startup. See [ADR 0009](adr/0009-recovery-checkpoints.md).
+record at startup.
 
 The core uses a private substitute root and a separate operator-side
 mode check before launch. The confirmation variable names the chain.
@@ -48,7 +45,7 @@ A new task uses a random UUID prefix within the same directory, for example
 selects the new task for the initiating session. Other sessions need one
 unambiguous active lineage. A stale binding blocks startup. Confirmed cleanup
 deletes only the previewed retired task's verified notes and two checkpoints.
-Directories and binding markers remain. See [ADR 0010](adr/0010-terminal-controls.md).
+Directories and binding markers remain.
 
 ## Operational metadata
 
@@ -99,15 +96,14 @@ binding for that session without transferring its notes or allowance.
 - Unknown schema versions, corrupt records and ambiguous ownership disable
   automation. Never silently reset a counter or invent a new chain to recover.
 
-The host's [file API](https://code.claude.com/docs/en/plugins/mods/api)
-and [versioned writes](https://code.claude.com/docs/en/changelog) are
-candidates. Conditional writes alone do not establish crash durability or
-safe file permissions. Test these properties before relying on them.
+The [storage adapter](../core/src/storage.ts) checks file identity, size
+and version. The operator checks file permissions separately with the
+[storage check](../fixtures/check-storage.mjs).
 
 ## Lifetime
 
 Keep completed notes for manual recovery. Only the latest consolidated note
 is accessible through `handoff_read`. Never age out records automatically.
-Cleanup must preview and identify inactive chains, verify ownership again
-at deletion time, and require user confirmation. Exclude active, ambiguous
-and recovery-pending chains. Document retained files during uninstallation.
+[Cleanup](../core/README.md#stop-and-remove-a-trial) previews a retired
+chain and requires confirmation. Active, ambiguous and recovery-pending
+chains stay on disk.

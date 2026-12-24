@@ -85,7 +85,7 @@ stop and ask the user to resolve it.
 
 ### Example note
 
-This example uses the [CSV exercise](evaluation.md) and the Markdown format
+This example uses the [CSV exercise](../core/README.md#repeat-the-live-check-on-macos) and the Markdown format
 returned by `handoff_read`. Relay tracks session IDs and allowance separately.
 
 ```markdown
