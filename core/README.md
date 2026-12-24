@@ -16,7 +16,7 @@ Live verification covers macOS. Linux support is experimental.
 
 ## Distribution boundary
 
-The [local marketplace rehearsal](../docs/phase6.md) stages this runtime
+The [staging script](../scripts/stage-marketplace.mjs) packages this runtime
 with a [standalone guide](../docs/package.md) and a copy of the root
 license. Only the staged tree is a candidate. Leave tests and generated
 types in the development checkout. The fixture guard accepts canonical
@@ -105,21 +105,27 @@ RELAY_CHAIN_ID=$(uuidgen | tr '[:upper:]' '[:lower:]')
 )
 ```
 
-**On the tested host, use `/relay-handoff status` because another skill
-owns `/handoff`.** When Relay registers the preferred command without
-a conflict, use `/handoff status`. Check for monitoring and three remaining
-at idle. Use the same prefix for every
-[command](../docs/controls.md). If the adapter reports disabled, check
-the build, configuration and private storage before proceeding. Enter the
-[exercise prompt](../docs/evaluation.md#experiment-1--can-a-task-cross-two-session-boundaries)
-once. No other input should be needed. Each predecessor gets one
-`notes/<session-id>.md`. Interrupted or ambiguous transitions require human
-review. The host's resume controls may recover a retained conversation.
-No files are deleted automatically.
+Use `/handoff status` at idle, or `/relay-handoff status` if Relay announces
+a name conflict. Check for monitoring and three remaining handoffs. Use
+the same prefix for every [command](../docs/controls.md). If the adapter
+reports disabled, check the build, configuration and private storage.
 
-The temporary prefix `relay-phase1` is part of the tested folder guard.
-The trial uses a private substitute for the planned
-`~/.local/share/handoff/` root. A separate trial under
+Enter this prompt once.
+
+> Fix CSV export so it preserves input order, including duplicate and empty
+> keys. Keep JSON behavior unchanged. Add a regression test first, reproduce
+> the failure, fix it and run both suites. Keep my README changes. Summarize
+> the result and any remaining risks.
+
+With calibration enabled, expect three sessions in the same terminal.
+The first adds a failing regression test, the second reproduces the failure
+and fixes the sort, and the third verifies CSV, JSON and the existing README
+edit. Check for two accepted handoffs and one remaining. Each predecessor
+leaves one `notes/<session-id>.md`. If a switch stops, follow the
+[recovery guide](../docs/controls.md#recover-a-handoff).
+
+The adapter checks the temporary prefix `relay-phase1`. Each exercise keeps
+its records under the private trial root. A separate trial under
 `fixture/trial.XXXXXXXX` uses its own sibling `data.XXXXXXXX` directory.
 Omit `RELAY_CSV_CALIBRATION` to exercise the normal thresholds. The small
 fixture will then usually finish without a handoff.
@@ -186,7 +192,7 @@ claude plugin validate core --strict
 claude plugin test core
 ```
 
-For the isolated [marketplace check](../docs/phase6.md#offline-check),
+For the isolated [marketplace check](../scripts/check-distribution.sh),
 use Git and Node 24 or later. This exercises installation, update, removal
 and the simulator in disposable profiles.
 
@@ -200,6 +206,3 @@ only the build-generated `relay/.claude-plugin/types/claude-code/index.d.ts`
 from the temporary plugin into `core/.claude-plugin/types/claude-code/`
 and run `tsc -p core`. Generated types are ignored. Keep connected tool
 schemas, notes, session IDs and local state out of the repository.
-
-See the [interface checks](../docs/phase4.md) and [recovery trials](../docs/phase3.md)
-for tested behavior and host limitations.

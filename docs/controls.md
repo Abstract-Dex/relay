@@ -9,8 +9,7 @@ and metadata. Normal tool approvals and organization policy still apply.
 
 Use the terminal composer. Relay registers `/handoff`. If Claude refuses
 that name, Relay announces **`/relay-handoff`**. Substitute that name throughout
-the table. On the [tested host](phase4.md) another skill already used
-`/handoff`. Typing that name could send work to the other skill.
+the table. Another skill may already own `/handoff`.
 
 Only local composer commands can change a chain. Status is display-only.
 The agent, a note, a bridge or a plugin cannot authorize a command.
@@ -123,4 +122,4 @@ Handoff 1 · manual · 29502 → 25121 · Reduction 14.8% · 3894 bytes · 16352
 
 An acknowledgment warning does not establish failure. Show recovery
 identifiers only where needed. Keep note contents, raw errors and project
-details out of routine notices. A settings screen is deferred.
+details out of routine notices.
